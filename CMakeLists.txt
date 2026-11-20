@@ -1,0 +1,125 @@
+﻿# CMakeList.txt : CMake project for starchip-8, include source and define
+# project specific logic here.
+#
+cmake_minimum_required (VERSION 3.28)
+
+# Enable Hot Reload for MSVC compilers if supported.
+if (POLICY CMP0141)
+  cmake_policy(SET CMP0141 NEW)
+  set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<IF:$<AND:$<C_COMPILER_ID:MSVC>,$<CXX_COMPILER_ID:MSVC>>,$<$<CONFIG:Debug,RelWithDebInfo>:EditAndContinue>,$<$<CONFIG:Debug,RelWithDebInfo>:ProgramDatabase>>")
+endif()
+
+project ("starchip-8" VERSION 0.1 LANGUAGES C CXX)
+
+find_package(fmt REQUIRED)
+find_package(SDL3 REQUIRED CONFIG REQUIRED COMPONENTS SDL3)
+find_package(msbtfont REQUIRED)
+
+option(ENABLE_OPENGL21_SUPPORT "Enables OpenGL 2.1 support. (Disables all OpenGL ES support)")
+option(ENABLE_OPENGL33_SUPPORT "Enables OpenGL 3.3 support. (Disables all OpenGL ES support)")
+option(ENABLE_OPENGLES2_SUPPORT "Enables OpenGL ES 2.0 support.")
+option(ENABLE_OPENGLES3_SUPPORT "Enables OpenGL ES 3.0 support. (Disables OpenGL ES 2.0 support)")
+
+if (ENABLE_OPENGL21_SUPPORT OR ENABLE_OPENGL33_SUPPORT OR ENABLE_OPENGLES2_SUPPORT OR ENABLE_OPENGLES3_SUPPORT)
+  find_package(OpenGL REQUIRED)
+  set(OpenGL_LIB OpenGL::GL)
+  if (ENABLE_OPENGL21_SUPPORT OR ENABLE_OPENGL33_SUPPORT)
+    find_package(GLEW REQUIRED)
+    set(GLEW_LIB GLEW::glew)
+    set(OPENGL_SUPPORT_INCLUDE "GL/glew.h")
+  endif ()
+endif ()
+
+if (ENABLE_OPENGL33_SUPPORT)
+  set(OPENGL33_SUPPORT true)
+  list(APPEND RENDERER_TYPE_SUPPORT "OpenGL_33")
+  list(LENGTH RENDERER_TYPE_SUPPORT RENDERER_TYPE_COUNT)
+  string(APPEND RENDERER_TYPE_SUPPORT_STR "RendererType::OpenGL_33")
+  string(APPEND RENDERER_CLASS_SUPPORT_STR "std::unique_ptr<StarCHIP8::OpenGL::OpenGL33::Renderer>")
+  list(APPEND RENDERER_SUPPORT_SOURCES "src/opengl33/renderer.cpp")
+  string(APPEND RENDERER_SUPPORT_INCLUDE_STR "#include \"opengl33/renderer.hpp\"")
+else ()
+  set(OPENGL33_SUPPORT false)
+endif ()
+
+if (ENABLE_OPENGL21_SUPPORT)
+  set(OPENGL21_SUPPORT true)
+  list(APPEND RENDERER_TYPE_SUPPORT "OpenGL_21")
+  list(LENGTH RENDERER_TYPE_SUPPORT RENDERER_TYPE_COUNT)
+  if (RENDERER_TYPE_COUNT GREATER 1)
+    string(APPEND RENDERER_TYPE_SUPPORT_STR ", ")
+    string(APPEND RENDERER_CLASS_SUPPORT_STR ", ")
+    string(APPEND RENDERER_SUPPORT_INCLUDE_STR "\n")
+  endif ()
+  string(APPEND RENDERER_TYPE_SUPPORT_STR "RendererType::OpenGL_21")
+  string(APPEND RENDERER_CLASS_SUPPORT_STR "std::unique_ptr<StarCHIP8::OpenGL::OpenGL21::Renderer>")
+  list(APPEND RENDERER_SUPPORT_SOURCES "src/opengl21/renderer.cpp")
+  string(APPEND RENDERER_SUPPORT_INCLUDE_STR "#include \"opengl21/renderer.hpp\"")
+else ()
+  set(OPENGL21_SUPPORT false)
+endif ()
+
+if (NOT ENABLE_OPENGL21_SUPPORT AND NOT ENABLE_OPENGL33_SUPPORT)
+  if (ENABLE_OPENGLES3_SUPPORT)
+    set(OPENGLES3_SUPPORT true)
+    list(APPEND RENDERER_TYPE_SUPPORT "OpenGLES_3")
+    list(LENGTH RENDERER_TYPE_SUPPORT RENDERER_TYPE_COUNT)
+    string(APPEND RENDERER_TYPE_SUPPORT_STR "RendererType::OpenGLES_3")
+  else ()
+    set(OPENGLES3_SUPPORT false)
+  endif ()
+
+  if (ENABLE_OPENGLES2_SUPPORT AND NOT ENABLE_OPENGLES3_SUPPORT)
+    set(OPENGLES2_SUPPORT true)
+    list(APPEND RENDERER_TYPE_SUPPORT "OpenGLES_2")
+    list(LENGTH RENDERER_TYPE_SUPPORT RENDERER_TYPE_COUNT)
+    if (RENDERER_TYPE_COUNT GREATER 1)
+      string(APPEND RENDERER_TYPE_SUPPORT_STR ", ")
+      string(APPEND RENDERER_CLASS_SUPPORT_STR ", ")
+      string(APPEND RENDERER_SUPPORT_INCLUDE_STR "\n")
+    endif ()
+    string(APPEND RENDERER_TYPE_SUPPORT_STR "RendererType::OpenGLES_2")
+    string(APPEND RENDERER_CLASS_SUPPORT_STR "StarCHIP8::OpenGLES2::Renderer")
+    string(APPEND RENDERER_SUPPORT_INCLUDE_STR "#include \"opengles2/renderer.hpp\"")
+    set(OPENGL_SUPPORT_INCLUDE, "GLES2/gl.h\nGLES2/glext.h")
+  else ()
+    set(OPENGLES2_SUPPORT false)
+  endif ()
+else ()
+  set(OPENGLES3_SUPPORT false)
+  set(OPENGLES2_SUPPORT false)
+endif ()
+
+set(CHIP8_CORE "CHIP-8" CACHE STRING "Core to use for the final executable.")
+set_property(CACHE CHIP8_CORE PROPERTY STRINGS 
+"CHIP-8;CHIP-8X;SUPERCHIP V1.0;SUPERCHIP V1.1;XO-CHIP")
+
+if (CHIP8_CORE STREQUAL "CHIP-8")
+  set(CHIP8_CORE_INCLUDE "chip8.hpp")
+  set(CHIP8_CORE_NAMESPACE "CHIP8")
+elseif (CHIP8_CORE STREQUAL "CHIP-8X")
+  set(CHIP8_CORE_INCLUDE "chip8x.hpp")
+  set(CHIP8_CORE_NAMESPACE "CHIP8X")
+endif ()
+
+set(CHIP8_FONT "VIP" CACHE STRING "Font to use in conjunction with the core.")
+set_property(CACHE CHIP8_FONT PROPERTY STRINGS
+"VIP")
+
+if (CHIP8_FONT STREQUAL "VIP")
+  set(CHIP8_FONT_INCLUDE "vip.hpp")
+endif ()
+
+# Add source to this project's executable.
+add_executable (starchip-8 "src/starchip-8.cpp" "${RENDERER_SUPPORT_SOURCES}")
+configure_file(include/renderer_support.hpp.in ${PROJECT_SOURCE_DIR}/include/renderer_support.hpp @ONLY)
+configure_file(include/current_core.hpp.in ${PROJECT_SOURCE_DIR}/include/current_core.hpp @ONLY)
+configure_file(include/opengl_base.hpp.in ${PROJECT_SOURCE_DIR}/include/opengl_base.hpp @ONLY)
+target_include_directories (starchip-8 PUBLIC "${PROJECT_SOURCE_DIR}/include")
+target_link_libraries(starchip-8 PRIVATE fmt::fmt SDL3::SDL3 "${OpenGL_LIB}" "${GLEW_LIB}" msbtfont::msbtfont)
+
+if (CMAKE_VERSION VERSION_GREATER 3.12)
+  set_property(TARGET starchip-8 PROPERTY CXX_STANDARD 23)
+endif()
+
+# TODO: Add tests and install targets if needed.
