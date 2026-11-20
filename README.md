@@ -1,5 +1,5 @@
 # StarCHIP-8
-Next generation successor to Hyper BandCHIP with a focus on compile-time core selection system as well as behaviors/quirks/modifiers that can be compiled in through the CMake build system.  Multiple renderers can be compiled in depending on what kind they are.
+Next generation successor to Hyper BandCHIP with the compile-time core selection system being the main focus as well as behaviors/quirks/modifiers that can be compiled in through the CMake build system.  Multiple renderers can be compiled in depending on what kind they are.
 
 ## Requirements for Compiling
 - [Cmake](https://www.cmake.org/download/) (At least 3.28 required)
