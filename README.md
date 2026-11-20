@@ -1,1 +1,11 @@
-# starchip-8
+# StarCHIP-8
+Next generation successor to Hyper BandCHIP with a focus on compile-time core selection system as well as behaviors/quirks/modifiers that can be compiled in through the CMake build system.  Multiple renderers can be compiled in depending on what kind they are.
+
+## Requirements for Compiling
+- [Cmake](https://www.cmake.org/download/)
+- [GLEW](http://glew.sourceforge.net) (Necessary for OpenGL 2.1 and/or OpenGL 3.3 renderer support)
+- [SDL3](https://github.com/libsdl-org/SDL/releases/) (Latest stable development versions should work fine)
+- [libmsbtfont](https://github.com/Bandock/libmsbtfont) (Minimum is 0.2.1, though should compile with/use the latest build)
+- C++ Compiler with C++23 Support (Uses Expectes, Concept, and other features)
+
+## How to use (Heavily work in progress)
