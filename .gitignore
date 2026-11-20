@@ -361,3 +361,6 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+/include/current_core.hpp
+/include/opengl_base.hpp
+/include/renderer_support.hpp
