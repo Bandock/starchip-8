@@ -2,7 +2,8 @@
 Next generation successor to Hyper BandCHIP with a focus on compile-time core selection system as well as behaviors/quirks/modifiers that can be compiled in through the CMake build system.  Multiple renderers can be compiled in depending on what kind they are.
 
 ## Requirements for Compiling
-- [Cmake](https://www.cmake.org/download/)
+- [Cmake](https://www.cmake.org/download/) (At least 3.28 required)
+- [fmt](https://github.com/fmtlib/fmt)
 - [GLEW](http://glew.sourceforge.net) (Necessary for OpenGL 2.1 and/or OpenGL 3.3 renderer support)
 - [SDL3](https://github.com/libsdl-org/SDL/releases/) (Latest stable development versions should work fine)
 - [libmsbtfont](https://github.com/Bandock/libmsbtfont) (Minimum is 0.2.1, though should compile with/use the latest build)
