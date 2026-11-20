@@ -8,4 +8,14 @@ Next generation successor to Hyper BandCHIP with a focus on compile-time core se
 - [libmsbtfont](https://github.com/Bandock/libmsbtfont) (Minimum is 0.2.1, though should compile with/use the latest build)
 - C++ Compiler with C++23 Support (Uses Expectes, Concept, and other features)
 
+## Current Renderer Support
+- OpenGL 2.1 (Work In Progress)
+- OpenGL 3.3 (Work In Progress)
+- OpenGL ES 2.0 (Work In Progress)
+- OpenGL ES 3.0 (Work In Progress)
+
+## Current Core Support
+- CHIP-8 (Work In Progress)
+- CHIP-8X (Work In Progress)
+
 ## How to use (Heavily work in progress)
