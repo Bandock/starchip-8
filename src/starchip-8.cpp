@@ -37,42 +37,53 @@ std::expected<StarCHIP8::Application, StarCHIP8::ApplicationError> StarCHIP8::Ap
 	{
 		return std::unexpected(ApplicationError::SDLInitializationFailed);
 	}
-	
+	std::vector<char> VersionStr = {};
+	fmt::format_to(std::back_inserter(VersionStr), "{}.{}.{}", Version.major, Version.minor, Version.patch);
 	GUI::Menu MainMenu =
 	{
-		160, 30,
+		0, 30,
 		std::vector<GUI::StaticElementData> {
 			GUI::StaticElementData
 			{
 				GUI::StaticElementType::Text,
-				GUI::Text{ "StarCHIP-8", 100, 0, GUI::ColorData{ 0xC0, 0xC0, 0xC0 }, false }
+				GUI::Text{ "StarCHIP-8", 260, 0, GUI::ColorData{ 0xC0, 0xC0, 0xC0 }, false }
 			},
 			GUI::StaticElementData
 			{
 				GUI::StaticElementType::Text,
-				GUI::Text{ "By Joshua A. Moss", 76, 10, GUI::ColorData{ 0x80, 0x80, 0x80 }, false }
+				GUI::Text{ "By Joshua A. Moss", 216, 10, GUI::ColorData{ 0x80, 0x80, 0x80 }, false }
+			},
+			GUI::StaticElementData
+			{
+				GUI::StaticElementType::Text,
+				GUI::Text{ CoreName, 0, 280, GUI::ColorData{ 0xC0, 0xC0, 0x00 }, false }
+			},
+			GUI::StaticElementData
+			{
+				GUI::StaticElementType::Text,
+				GUI::Text{ VersionStr.data(), 640 - ((static_cast<int>(VersionStr.size()) - 1) * 10), 280, GUI::ColorData{0x40, 0x40, 0xC0}, false }
 			}
 		},
 		std::vector<GUI::SelectableElementData> {
 			GUI::SelectableElementData
 			{
 				GUI::SelectableElementType::Button,
-				GUI::Button{ "Switch to Machine", 60, 50, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, -1, true, false, false }
+				GUI::Button{ "Switch to Machine", 220, 50, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, -1, true, false, false }
 			},
 			GUI::SelectableElementData
 			{
 				GUI::SelectableElementType::Button,
-				GUI::Button{ "Load ROM", 60, 60, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, -1, false, false, false }
+				GUI::Button{ "Load ROM", 220, 60, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, -1, false, false, false }
 			},
 			GUI::SelectableElementData
 			{
 				GUI::SelectableElementType::Button,
-				GUI::Button{ "Emulator Options", 60, 70, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, static_cast<int16_t>(MainMenuActivateEvent::EnterEmulatorOptions), false, false, false}
+				GUI::Button{ "Emulator Options", 220, 70, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, static_cast<int16_t>(MainMenuActivateEvent::EnterEmulatorOptions), false, false, false}
 			},
 			GUI::SelectableElementData
 			{
 				GUI::SelectableElementType::Button,
-				GUI::Button{ "Exit Emulator", 60, 80, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, static_cast<int16_t>(MainMenuActivateEvent::ExitEmulator), false, false, false }
+				GUI::Button{ "Exit Emulator", 220, 80, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, static_cast<int16_t>(MainMenuActivateEvent::ExitEmulator), false, false, false }
 			}
 		},
 		0, false

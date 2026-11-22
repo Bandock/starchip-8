@@ -5,6 +5,7 @@ namespace StarCHIP8
 {
 	namespace CHIP8X
 	{
+		inline constexpr std::string CoreName = "CHIP-8X";
 		inline constexpr Resolution DisplayResolution = CHIP8::DisplayResolution;
 		inline constexpr uint16_t RefreshRate = CHIP8::RefreshRate;
 		inline constexpr std::array<uint16_t, 16> LoResFontAddressTable = CHIP8::LoResFontAddressTable;

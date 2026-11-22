@@ -3,6 +3,7 @@
 #include "chip8_fonts.hpp"
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <array>
 #include <memory>
 
@@ -10,6 +11,7 @@ namespace StarCHIP8
 {
 	namespace CHIP8
 	{
+		inline constexpr std::string CoreName = "CHIP-8";
 		inline constexpr Resolution DisplayResolution = { 64, 32 };
 		inline constexpr uint16_t RefreshRate = 60;
 		inline constexpr std::array<uint16_t, 16> LoResFontAddressTable = Fonts::CreateFontAddressTable<16, false>(0x000);

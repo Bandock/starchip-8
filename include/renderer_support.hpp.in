@@ -3,7 +3,8 @@
 #include <memory>
 #include <variant>
 #include "renderer_type.hpp"
-@RENDERER_SUPPORT_INCLUDE_STR@
+#include "opengl21/renderer.hpp"
+#include "opengl33/renderer.hpp"
 
 namespace StarCHIP8
 {
@@ -16,5 +17,5 @@ namespace StarCHIP8
 	} RendererSupport;
 
 	constexpr std::array<RendererType, @RENDERER_TYPE_COUNT@> SupportedRendererTypes = { @RENDERER_TYPE_SUPPORT_STR@ };
-	using RendererVariant = std::variant<@RENDERER_CLASS_SUPPORT_STR@>;
+	using RendererVariant = std::variant<std::unique_ptr<OpenGL::OpenGL21::Renderer>, std::unique_ptr<OpenGL::OpenGL33::Renderer>>;
 }

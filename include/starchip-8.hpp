@@ -66,6 +66,13 @@ namespace StarCHIP8
 		ReturnToMainMenu
 	};
 
+	struct
+	{
+		uint16_t major;
+		uint16_t minor;
+		uint16_t patch;
+	} const Version = { 0, 0, 1};
+
 	class Application
 	{
 		public:
@@ -83,33 +90,39 @@ namespace StarCHIP8
 				{
 					case RendererType::OpenGL_21:
 					{
-						switch (current_menu_)
+						if constexpr (RendererSupport.OpenGL21)
 						{
-							case MenuType::Main:
+							switch (current_menu_)
 							{
-								break;
+								case MenuType::Main:
+								{
+									break;
+								}
 							}
 						}
 						break;
 					}
 					case RendererType::OpenGL_33:
 					{
-						std::unique_ptr<OpenGL::OpenGL33::Renderer> CurrentRenderer = std::move(std::get<std::unique_ptr<OpenGL::OpenGL33::Renderer>>(this->CurrentRenderer));
-						OpenGL::ClearSecondaryFramebuffer<OpenGL::OpenGL33::Renderer, true>(*CurrentRenderer);
-						switch (current_menu_)
+						if constexpr (RendererSupport.OpenGL33)
 						{
-							case MenuType::Main:
+							std::unique_ptr<OpenGL::OpenGL33::Renderer> CurrentRenderer = std::move(std::get<std::unique_ptr<OpenGL::OpenGL33::Renderer>>(this->CurrentRenderer));
+							OpenGL::ClearSecondaryFramebuffer<OpenGL::OpenGL33::Renderer, true>(*CurrentRenderer);
+							switch (current_menu_)
 							{
-								GUI::DrawElement<OpenGL::OpenGL33::Renderer, GUI::Menu, OpenGL::OpenGL33::DrawText>(*CurrentRenderer, MainMenu);
-								break;
+								case MenuType::Main:
+								{
+									GUI::DrawElement<OpenGL::OpenGL33::Renderer, GUI::Menu, OpenGL::OpenGL33::DrawText>(*CurrentRenderer, MainMenu);
+									break;
+								}
+								case MenuType::EmulatorOptions:
+								{
+									GUI::DrawElement<OpenGL::OpenGL33::Renderer, GUI::Menu, OpenGL::OpenGL33::DrawText>(*CurrentRenderer, EmulatorOptionsMenu);
+									break;
+								}
 							}
-							case MenuType::EmulatorOptions:
-							{
-								GUI::DrawElement<OpenGL::OpenGL33::Renderer, GUI::Menu, OpenGL::OpenGL33::DrawText>(*CurrentRenderer, EmulatorOptionsMenu);
-								break;
-							}
+							this->CurrentRenderer = std::move(CurrentRenderer);
 						}
-						this->CurrentRenderer = std::move(CurrentRenderer);
 						break;
 					}
 				}
