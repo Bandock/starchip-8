@@ -48,17 +48,22 @@ namespace StarCHIP8
 
 	enum class MenuType
 	{
-		Main, EmulatorOptions
+		Main, LoadROM, EmulatorOptions
 	};
 
 	enum class MainMenuActivateEvent : int16_t
 	{
-		EnterEmulatorOptions, ExitEmulator
+		EnterEmulatorOptions, EnterLoadROM, ExitEmulator
+	};
+
+	enum class LoadROMMenuActivateEvent : int16_t
+	{
+		ChangeDirectory, LoadROMFile
 	};
 
 	enum class EmulatorOptionsMenuChangedEvent : int16_t
 	{
-		RendererChanged
+		RendererChanged, MainVolumeChanged
 	};
 
 	enum class EmulatorOptionsMenuActivateEvent : int16_t
@@ -115,6 +120,11 @@ namespace StarCHIP8
 									GUI::DrawElement<OpenGL::OpenGL33::Renderer, GUI::Menu, OpenGL::OpenGL33::DrawText>(*CurrentRenderer, MainMenu);
 									break;
 								}
+								case MenuType::LoadROM:
+								{
+									GUI::DrawElement<OpenGL::OpenGL33::Renderer, GUI::Menu, OpenGL::OpenGL33::DrawText>(*CurrentRenderer, LoadROMMenu);
+									break;
+								}
 								case MenuType::EmulatorOptions:
 								{
 									GUI::DrawElement<OpenGL::OpenGL33::Renderer, GUI::Menu, OpenGL::OpenGL33::DrawText>(*CurrentRenderer, EmulatorOptionsMenu);
@@ -148,12 +158,17 @@ namespace StarCHIP8
 				return MainMenu;
 			}
 
+			inline GUI::Menu &load_rom_menu()
+			{
+				return LoadROMMenu;
+			}
+
 			inline GUI::Menu &emulator_options()
 			{
 				return EmulatorOptionsMenu;
 			}
 		private:
-			Application(GUI::Menu &&MainMenu, GUI::Menu &&EmulatorOptionsMenu);
+			Application(GUI::Menu &&MainMenu, GUI::Menu &&LoadROMMenu, GUI::Menu &&EmulatorOptionsMenu);
 
 			std::chrono::high_resolution_clock::time_point current_tp;
 			uint64_t refresh_accumulator;
@@ -166,7 +181,7 @@ namespace StarCHIP8
 			MenuType current_menu_;
 			bool exit_;
 
-			GUI::Menu MainMenu, EmulatorOptionsMenu;
+			GUI::Menu MainMenu, LoadROMMenu, EmulatorOptionsMenu;
 	};
 
 	struct MenuKeyDown
@@ -183,6 +198,11 @@ namespace StarCHIP8
 						case MenuType::Main:
 						{
 							MenuUp(app.main_menu());
+							break;
+						}
+						case MenuType::LoadROM:
+						{
+							MenuUp(app.load_rom_menu());
 							break;
 						}
 						case MenuType::EmulatorOptions:
@@ -204,6 +224,11 @@ namespace StarCHIP8
 							MenuDown(app.main_menu());
 							break;
 						}
+						case MenuType::LoadROM:
+						{
+							MenuDown(app.load_rom_menu());
+							break;
+						}
 						case MenuType::EmulatorOptions:
 						{
 							MenuDown(app.emulator_options());
@@ -219,6 +244,10 @@ namespace StarCHIP8
 					switch (app.current_menu())
 					{
 						case MenuType::Main:
+						{
+							break;
+						}
+						case MenuType::LoadROM:
 						{
 							break;
 						}
@@ -247,6 +276,10 @@ namespace StarCHIP8
 					switch (app.current_menu())
 					{
 						case MenuType::Main:
+						{
+							break;
+						}
+						case MenuType::LoadROM:
 						{
 							break;
 						}
@@ -279,6 +312,12 @@ namespace StarCHIP8
 							MainMenuActivateEvent activate_event = static_cast<MainMenuActivateEvent>(MenuActivate(app.main_menu()));
 							switch (activate_event)
 							{
+								case MainMenuActivateEvent::EnterLoadROM:
+								{
+									app.current_menu(MenuType::LoadROM);
+									app.DrawCurrentMenu();
+									break;
+								}
 								case MainMenuActivateEvent::EnterEmulatorOptions:
 								{
 									app.current_menu(MenuType::EmulatorOptions);
@@ -288,6 +327,18 @@ namespace StarCHIP8
 								case MainMenuActivateEvent::ExitEmulator:
 								{
 									app.exit();
+									break;
+								}
+							}
+							break;
+						}
+						case MenuType::LoadROM:
+						{
+							LoadROMMenuActivateEvent activate_event = static_cast<LoadROMMenuActivateEvent>(MenuActivate(app.load_rom_menu()));
+							switch (activate_event)
+							{
+								case LoadROMMenuActivateEvent::ChangeDirectory:
+								{
 									break;
 								}
 							}
@@ -317,6 +368,12 @@ namespace StarCHIP8
 						case MenuType::Main:
 						{
 							app.exit();
+							break;
+						}
+						case MenuType::LoadROM:
+						{
+							app.current_menu(MenuType::Main);
+							app.DrawCurrentMenu();
 							break;
 						}
 						case MenuType::EmulatorOptions:

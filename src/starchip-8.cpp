@@ -4,9 +4,10 @@
 #include <fmt/core.h>
 #include <array>
 #include <string>
+#include <filesystem>
 
-StarCHIP8::Application::Application(GUI::Menu &&MainMenu, GUI::Menu &&EmulatorOptionsMenu) : MainWindow(nullptr), MainContext(nullptr), refresh_accumulator(0.0),
-current_operation_mode(OperationMode::Menu), current_menu_(MenuType::Main), exit_(false), MainMenu(MainMenu), EmulatorOptionsMenu(EmulatorOptionsMenu)
+StarCHIP8::Application::Application(GUI::Menu &&MainMenu, GUI::Menu &&LoadROMMenu, GUI::Menu &&EmulatorOptionsMenu) : MainWindow(nullptr), MainContext(nullptr), refresh_accumulator(0.0),
+current_operation_mode(OperationMode::Menu), current_menu_(MenuType::Main), exit_(false), MainMenu(MainMenu), LoadROMMenu(LoadROMMenu), EmulatorOptionsMenu(EmulatorOptionsMenu)
 {
 }
 
@@ -19,6 +20,7 @@ StarCHIP8::Application::Application(Application &&App)
 	current_menu_ = App.current_menu_;
 	exit_ = App.exit_;
 	MainMenu = std::move(App.MainMenu);
+	LoadROMMenu = std::move(App.LoadROMMenu);
 	EmulatorOptionsMenu = std::move(App.EmulatorOptionsMenu);
 }
 
@@ -37,7 +39,7 @@ std::expected<StarCHIP8::Application, StarCHIP8::ApplicationError> StarCHIP8::Ap
 	{
 		return std::unexpected(ApplicationError::SDLInitializationFailed);
 	}
-	std::vector<char> VersionStr = {};
+	std::string VersionStr;
 	fmt::format_to(std::back_inserter(VersionStr), "{}.{}.{}", Version.major, Version.minor, Version.patch);
 	GUI::Menu MainMenu =
 	{
@@ -46,12 +48,12 @@ std::expected<StarCHIP8::Application, StarCHIP8::ApplicationError> StarCHIP8::Ap
 			GUI::StaticElementData
 			{
 				GUI::StaticElementType::Text,
-				GUI::Text{ "StarCHIP-8", 260, 0, GUI::ColorData{ 0xC0, 0xC0, 0xC0 }, false }
+				GUI::Text{ "StarCHIP-8", 256, 0, GUI::ColorData{ 0xC0, 0xC0, 0xC0 }, false }
 			},
 			GUI::StaticElementData
 			{
 				GUI::StaticElementType::Text,
-				GUI::Text{ "By Joshua A. Moss", 216, 10, GUI::ColorData{ 0x80, 0x80, 0x80 }, false }
+				GUI::Text{ "By Joshua A. Moss", 226, 10, GUI::ColorData{ 0x80, 0x80, 0x80 }, false }
 			},
 			GUI::StaticElementData
 			{
@@ -61,32 +63,87 @@ std::expected<StarCHIP8::Application, StarCHIP8::ApplicationError> StarCHIP8::Ap
 			GUI::StaticElementData
 			{
 				GUI::StaticElementType::Text,
-				GUI::Text{ VersionStr.data(), 640 - ((static_cast<int>(VersionStr.size()) - 1) * 10), 280, GUI::ColorData{0x40, 0x40, 0xC0}, false }
+				GUI::Text{ VersionStr, 640 - ((static_cast<int>(VersionStr.size()) - 1) * 10), 280, GUI::ColorData{0x40, 0x40, 0xC0}, false }
 			}
 		},
 		std::vector<GUI::SelectableElementData> {
 			GUI::SelectableElementData
 			{
 				GUI::SelectableElementType::Button,
-				GUI::Button{ "Switch to Machine", 220, 50, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, -1, true, false, false }
+				GUI::Button{ "Switch to Machine", 230, 50, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, -1, true, false, false }
 			},
 			GUI::SelectableElementData
 			{
 				GUI::SelectableElementType::Button,
-				GUI::Button{ "Load ROM", 220, 60, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, -1, false, false, false }
+				GUI::Button{ "Load ROM", 230, 60, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, static_cast<int16_t>(MainMenuActivateEvent::EnterLoadROM), false, false, false}
 			},
 			GUI::SelectableElementData
 			{
 				GUI::SelectableElementType::Button,
-				GUI::Button{ "Emulator Options", 220, 70, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, static_cast<int16_t>(MainMenuActivateEvent::EnterEmulatorOptions), false, false, false}
+				GUI::Button{ "Emulator Options", 230, 70, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, static_cast<int16_t>(MainMenuActivateEvent::EnterEmulatorOptions), false, false, false}
 			},
 			GUI::SelectableElementData
 			{
 				GUI::SelectableElementType::Button,
-				GUI::Button{ "Exit Emulator", 220, 80, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, static_cast<int16_t>(MainMenuActivateEvent::ExitEmulator), false, false, false }
+				GUI::Button{ "Exit Emulator", 230, 80, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, static_cast<int16_t>(MainMenuActivateEvent::ExitEmulator), false, false, false }
 			}
 		},
 		0, false
+	};
+
+	int32_t rom_directory_contents_current_y = 30;
+
+	std::vector<GUI::SelectableElementData> LoadROMDirectoryContents;
+	LoadROMDirectoryContents.push_back(
+		GUI::SelectableElementData
+		{
+			GUI::SelectableElementType::Directory,
+			GUI::Directory{ "..", 0, rom_directory_contents_current_y, main_menu_item_color, main_menu_item_select_color, static_cast<int16_t>(LoadROMMenuActivateEvent::ChangeDirectory), true}
+		}
+	);
+	rom_directory_contents_current_y += 10;
+	for (auto& i : std::filesystem::directory_iterator("."))
+	{
+		const std::filesystem::path &entry_path = i.path();
+		if (i.is_directory())
+		{
+			LoadROMDirectoryContents.push_back(
+				GUI::SelectableElementData
+				{
+					GUI::SelectableElementType::Directory,
+					GUI::Directory{ entry_path.filename().string(), 0, rom_directory_contents_current_y, main_menu_item_color, main_menu_item_select_color, static_cast<int16_t>(LoadROMMenuActivateEvent::ChangeDirectory), false}
+				}
+			);
+			rom_directory_contents_current_y += 10;
+		}
+		else
+		{
+			size_t file_size = i.file_size();
+			if (file_size <= MaximumROMSize)
+			{
+				LoadROMDirectoryContents.push_back(
+					GUI::SelectableElementData
+					{
+						GUI::SelectableElementType::File,
+						GUI::File{ entry_path.filename().string(), 0, rom_directory_contents_current_y, GUI::ColorData{ 0x00, 0xC0, 0x00 }, GUI::ColorData{ 0xC0, 0x00, 0xC0 }, GUI::ColorData{ 0xC0, 0xC0, 0x00 }, file_size, -1, false }
+					}
+				);
+				rom_directory_contents_current_y += 10;
+			}
+		}
+	}
+
+	GUI::Menu LoadROMMenu =
+	{
+		60, 30,
+		std::vector<GUI::StaticElementData> {
+			GUI::StaticElementData
+			{
+				GUI::StaticElementType::Text,
+				GUI::Text{ "Load ROM", 212, 0, GUI::ColorData{ 0xC0, 0xC0, 0xC0 }, false }
+			}
+		},
+		std::move(LoadROMDirectoryContents)
 	};
 
 	std::vector<std::string> RendererOptions;
@@ -122,22 +179,27 @@ std::expected<StarCHIP8::Application, StarCHIP8::ApplicationError> StarCHIP8::Ap
 			GUI::SelectableElementData
 			{
 				GUI::SelectableElementType::MultiChoice,
-				GUI::MultiChoice{ "Current Renderer", 60, 60, main_menu_item_color, main_menu_item_select_color, GUI::ColorData{ 0x00, 0x00, 0xC0 }, 0, std::move(RendererOptions), static_cast<int16_t>(EmulatorOptionsMenuChangedEvent::RendererChanged), -1, true, false}
+				GUI::MultiChoice{ "Current Renderer", 60, 50, main_menu_item_color, main_menu_item_select_color, GUI::ColorData{ 0x00, 0x00, 0xC0 }, 0, std::move(RendererOptions), static_cast<int16_t>(EmulatorOptionsMenuChangedEvent::RendererChanged), -1, true, false}
+			},
+			GUI::SelectableElementData
+			{
+				GUI::SelectableElementType::Value,
+				GUI::Value{ "Main Volume", 60, 60, main_menu_item_color, main_menu_item_select_color, GUI::ColorData{ 0xC0, 0xC0, 0xC0 }, 50, 0, 100, -1, false, false }
 			},
 			GUI::SelectableElementData
 			{
 				GUI::SelectableElementType::Button,
-				GUI::Button{ "Commit Changes", 60, 90, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, -1, false, true, false }
+				GUI::Button{ "Commit Changes", 60, 110, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, -1, false, true, false }
 			},
 			GUI::SelectableElementData
 			{
 				GUI::SelectableElementType::Button,
-				GUI::Button{ "Return to Main Menu", 60, 100, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, static_cast<int16_t>(EmulatorOptionsMenuActivateEvent::ReturnToMainMenu), false, false, false }
+				GUI::Button{ "Return to Main Menu", 60, 120, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, static_cast<int16_t>(EmulatorOptionsMenuActivateEvent::ReturnToMainMenu), false, false, false }
 			}
 		},
 		0, false
 	};
-	return Application(std::move(MainMenu), std::move(EmulatorOptionsMenu));
+	return Application(std::move(MainMenu), std::move(LoadROMMenu), std::move(EmulatorOptionsMenu));
 }
 
 int32_t StarCHIP8::Application::Run()
@@ -241,8 +303,9 @@ int32_t StarCHIP8::Application::Run()
 		{
 			time_elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::milliseconds(250));
 		}
+		uint64_t time_elapsed_count = time_elapsed.count();
 		current_tp = next_tp;
-		refresh_accumulator += time_elapsed.count();
+		refresh_accumulator += time_elapsed_count;
 		if (refresh_accumulator >= std::chrono::nanoseconds(1000000000).count() / RefreshRate)
 		{
 			uint64_t frame_count = refresh_accumulator / (std::chrono::nanoseconds(1000000000).count() / RefreshRate);

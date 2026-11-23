@@ -18,13 +18,15 @@ namespace StarCHIP8
 
 		inline constexpr uint16_t first_lores_font_address = LoResFontAddressTable[0];
 
-		using ROMData = std::array<uint8_t, 4096 - 512>;
+		inline constexpr size_t MaximumROMSize = 4096 - 512;
+		using ROMData = std::array<uint8_t, MaximumROMSize>;
 
 		template <Fonts::LoResFontData LoResFonts, Fonts::HiResFontData HiResFonts>
 		class Core
 		{
 			public:
-				Core() : PC(0x200), I(0x0000), SP(0x0000), delay_timer(0), sound_timer(0), ROM(nullptr), run_(false)
+				Core() : ips_accumulator(0), delay_accumulator(0), sound_accumulator(0), instructions_per_second_(600), PC(0x200), I(0x0000), SP(0x0000), delay_timer(0),
+				sound_timer(0), ROM_(nullptr), run_(false)
 				{
 					std::fill(RAM.begin(), RAM.end(), 0);
 					memcpy(&RAM[first_lores_font_address], LoResFonts.data(), LoResFonts.size());
@@ -41,6 +43,9 @@ namespace StarCHIP8
 
 				inline void Reset()
 				{
+					ips_accumulator = 0;
+					delay_accumulator = 0;
+					sound_accumulator = 0;
 					PC = 0x200;
 					I = 0x0000;
 					SP = 0x0000;
@@ -48,9 +53,9 @@ namespace StarCHIP8
 					sound_timer = 0;
 					std::fill(RAM.begin(), RAM.end(), 0);
 					memcpy(&RAM[first_lores_font_address], LoResFonts.data(), LoResFonts.size());
-					if (ROM != nullptr)
+					if (ROM_ != nullptr)
 					{
-						memcpy(&RAM[0x200], ROM->data(), ROM->size());
+						memcpy(&RAM[0x200], ROM_->data(), ROM_->size());
 					}
 					std::fill(stack.begin(), stack.end(), 0);
 					std::fill(V.begin(), V.end(), 0);
@@ -58,7 +63,31 @@ namespace StarCHIP8
 					std::fill(key_status.begin(), key_status.end(), 0);
 				}
 
-				void run(bool run)
+				inline void instructions_per_second(uint32_t ips)
+				{
+					instructions_per_second_ = ips;
+				}
+
+				inline uint32_t instructions_per_second() const
+				{
+					return instructions_per_second_;
+				}
+
+				inline void ROM(std::unique_ptr<ROMData> NewROM)
+				{
+					ROM_ = NewROM;
+					run_ = false;
+					Reset();
+				}
+
+				inline void ROM(std::unique_ptr<ROMData>&& NewROM)
+				{
+					ROM_ = NewROM;
+					run_ = false;
+					Reset();
+				}
+
+				inline void run(bool run)
 				{
 					if (run_ != run)
 					{
@@ -70,11 +99,15 @@ namespace StarCHIP8
 					}
 				}
 
-				bool run() const
+				inline bool run() const
 				{
 					return run_;
 				}
 			private:
+				uint64_t ips_accumulator;
+				uint64_t delay_accumulator;
+				uint64_t sound_accumulator;
+				uint32_t instructions_per_second_;
 				uint16_t PC;
 				uint16_t I;
 				uint16_t SP;
@@ -85,7 +118,7 @@ namespace StarCHIP8
 				uint8_t sound_timer;
 				std::array<uint8_t, DisplayResolution.width * DisplayResolution.height> display;
 				std::array<uint8_t, 0x10> key_status;
-				std::unique_ptr<ROMData> ROM;
+				std::unique_ptr<ROMData> ROM_;
 				bool run_;
 		};
 	}

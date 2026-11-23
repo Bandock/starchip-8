@@ -1,9 +1,10 @@
 #pragma once
 #include <cstdint>
 #include <string>
-#include <sstream>
+#include <vector>
 #include <concepts>
 #include <variant>
+#include <fmt/core.h>
 
 namespace StarCHIP8
 {
@@ -16,7 +17,7 @@ namespace StarCHIP8
 
 		enum class SelectableElementType
 		{
-			Button, Toggle, Input, MultiChoice, Value
+			Button, Toggle, Input, MultiChoice, Value, Directory, File
 		};
 
 		struct alignas(4) ColorData
@@ -88,6 +89,12 @@ namespace StarCHIP8
 		};
 
 		template <typename T>
+		concept HasSizeColor = requires(T obj)
+		{
+			{ obj.size_color } -> std::convertible_to<ColorData>;
+		};
+
+		template <typename T>
 		concept HasSelect = requires(T obj)
 		{
 			{ obj.select } -> std::convertible_to<bool>;
@@ -140,6 +147,12 @@ namespace StarCHIP8
 		{
 			{ obj.min } -> std::convertible_to<int32_t>;
 			{ obj.max } -> std::convertible_to<int32_t>;
+		};
+
+		template <typename T>
+		concept HasSize = requires(T obj)
+		{
+			{ obj.size } -> std::convertible_to<size_t>;
 		};
 
 		template <typename T>
@@ -209,17 +222,36 @@ namespace StarCHIP8
 		struct Value
 		{
 			std::string text;
-			std::string input;
 			int32_t x;
 			int32_t y;
 			ColorData color, select_color, value_color;
 			int32_t value;
 			int32_t min;
 			int32_t max;
-			uint16_t cursor_pos;
+			int16_t changed_event;
 			bool select;
-			bool focus;
 			bool hidden;
+		};
+
+		struct Directory
+		{
+			std::string text;
+			int32_t x;
+			int32_t y;
+			ColorData color, select_color;
+			int16_t activate_event;
+			bool select;
+		};
+
+		struct File
+		{
+			std::string text;
+			int32_t x;
+			int32_t y;
+			ColorData color, select_color, size_color;
+			size_t size;
+			int16_t activate_event;
+			bool select;
 		};
 
 		struct StaticElementData
@@ -231,7 +263,7 @@ namespace StarCHIP8
 		struct SelectableElementData
 		{
 			SelectableElementType type;
-			std::variant<Button, Toggle, MultiChoice> element;
+			std::variant<Button, Toggle, MultiChoice, Value, Directory, File> element;
 		};
 
 		template <typename T>
@@ -287,6 +319,24 @@ namespace StarCHIP8
 							element.select = false;
 							break;
 						}
+						case SelectableElementType::Value:
+						{
+							Value& element = std::get<Value>(menu.selectable_element_list[menu.current_selectable_menu_item].element);
+							element.select = false;
+							break;
+						}
+						case SelectableElementType::Directory:
+						{
+							Directory& element = std::get<Directory>(menu.selectable_element_list[menu.current_selectable_menu_item].element);
+							element.select = false;
+							break;
+						}
+						case SelectableElementType::File:
+						{
+							File& element = std::get<File>(menu.selectable_element_list[menu.current_selectable_menu_item].element);
+							element.select = false;
+							break;
+						}
 					}
 					bool change = true;
 					while (change)
@@ -314,6 +364,27 @@ namespace StarCHIP8
 							case SelectableElementType::MultiChoice:
 							{
 								MultiChoice& element = std::get<MultiChoice>(menu.selectable_element_list[menu.current_selectable_menu_item].element);
+								element.select = true;
+								change = false;
+								break;
+							}
+							case SelectableElementType::Value:
+							{
+								Value& element = std::get<Value>(menu.selectable_element_list[menu.current_selectable_menu_item].element);
+								element.select = true;
+								change = false;
+								break;
+							}
+							case SelectableElementType::Directory:
+							{
+								Directory& element = std::get<Directory>(menu.selectable_element_list[menu.current_selectable_menu_item].element);
+								element.select = true;
+								change = false;
+								break;
+							}
+							case SelectableElementType::File:
+							{
+								File& element = std::get<File>(menu.selectable_element_list[menu.current_selectable_menu_item].element);
 								element.select = true;
 								change = false;
 								break;
@@ -355,6 +426,24 @@ namespace StarCHIP8
 							element.select = false;
 							break;
 						}
+						case SelectableElementType::Value:
+						{
+							Value& element = std::get<Value>(menu.selectable_element_list[menu.current_selectable_menu_item].element);
+							element.select = false;
+							break;
+						}
+						case SelectableElementType::Directory:
+						{
+							Directory& element = std::get<Directory>(menu.selectable_element_list[menu.current_selectable_menu_item].element);
+							element.select = false;
+							break;
+						}
+						case SelectableElementType::File:
+						{
+							File& element = std::get<File>(menu.selectable_element_list[menu.current_selectable_menu_item].element);
+							element.select = false;
+							break;
+						}
 					}
 					bool change = true;
 					while (change)
@@ -382,6 +471,27 @@ namespace StarCHIP8
 							case SelectableElementType::MultiChoice:
 							{
 								MultiChoice& element = std::get<MultiChoice>(menu.selectable_element_list[menu.current_selectable_menu_item].element);
+								element.select = true;
+								change = false;
+								break;
+							}
+							case SelectableElementType::Value:
+							{
+								Value& element = std::get<Value>(menu.selectable_element_list[menu.current_selectable_menu_item].element);
+								element.select = true;
+								change = false;
+								break;
+							}
+							case SelectableElementType::Directory:
+							{
+								Directory& element = std::get<Directory>(menu.selectable_element_list[menu.current_selectable_menu_item].element);
+								element.select = true;
+								change = false;
+								break;
+							}
+							case SelectableElementType::File:
+							{
+								File& element = std::get<File>(menu.selectable_element_list[menu.current_selectable_menu_item].element);
 								element.select = true;
 								change = false;
 								break;
@@ -428,6 +538,16 @@ namespace StarCHIP8
 						}
 						break;
 					}
+					case SelectableElementType::Value:
+					{
+						Value& element = std::get<Value>(menu.selectable_element_list[menu.current_selectable_menu_item].element);
+						if (element.value > element.min)
+						{
+							--element.value;
+							return element.changed_event;
+						}
+						break;
+					}
 				}
 				return -1;
 			}
@@ -466,6 +586,16 @@ namespace StarCHIP8
 							{
 								return element.changed_event;
 							}
+						}
+						break;
+					}
+					case SelectableElementType::Value:
+					{
+						Value& element = std::get<Value>(menu.selectable_element_list[menu.current_selectable_menu_item].element);
+						if (element.value < element.max)
+						{
+							++element.value;
+							return element.changed_event;
 						}
 						break;
 					}
@@ -519,11 +649,10 @@ namespace StarCHIP8
 			if (!element.hidden)
 			{
 				DrawTextFunctionType DrawText;
-				std::ostringstream current_stream;
-				current_stream << element.text << ':';
-				std::string stream_str = current_stream.str();
-				DrawText(renderer, stream_str, element.x, element.y, element.color.red, element.color.green, element.color.blue);
-				int32_t current_x = element.x + ((stream_str.size() + 1) * 8);
+				std::string text_data;
+				fmt::format_to(std::back_inserter(text_data), "{}:", element.text);
+				DrawText(renderer, text_data, element.x, element.y, element.color.red, element.color.green, element.color.blue);
+				int32_t current_x = element.x + ((text_data.size() + 1) * 8);
 				DrawText(renderer, element.status, current_x, element.y, element.status_color.red, element.status_color.green, element.status_color.blue);
 			}
 		}
@@ -548,11 +677,10 @@ namespace StarCHIP8
 			{
 				DrawTextFunctionType DrawText;
 				ColorData& current_color = !element.select ? element.color : element.select_color;
-				std::ostringstream current_stream;
-				current_stream << element.text << ':';
-				std::string stream_str = current_stream.str();
-				DrawText(renderer, stream_str, element.x, element.y, current_color.red, current_color.green, current_color.blue);
-				int32_t current_x = element.x + ((stream_str.size() + 1) * 8);
+				std::string text_data;
+				fmt::format_to(std::back_inserter(text_data), "{}:", element.text);
+				DrawText(renderer, text_data, element.x, element.y, current_color.red, current_color.green, current_color.blue);
+				int32_t current_x = element.x + ((text_data.size() + 1) * 8);
 				DrawText(renderer, element.toggle ? "On" : "Off", current_x, element.y, element.toggle_color.red, element.toggle_color.green, element.toggle_color.blue);
 			}
 		}
@@ -565,16 +693,55 @@ namespace StarCHIP8
 			{
 				DrawTextFunctionType DrawText;
 				ColorData& current_color = !element.select ? element.color : element.select_color;
-				std::ostringstream current_stream;
-				current_stream << element.text << ':';
-				std::string stream_str = current_stream.str();
-				DrawText(renderer, stream_str, element.x, element.y, current_color.red, current_color.green, current_color.blue);
+				std::string text_data;
+				fmt::format_to(std::back_inserter(text_data), "{}:", element.text);
+				DrawText(renderer, text_data, element.x, element.y, current_color.red, current_color.green, current_color.blue);
 				if (element.current_choice < element.choice_list.size())
 				{
-					int32_t current_x = element.x + ((stream_str.size() + 1) * 8);
+					int32_t current_x = element.x + ((text_data.size() + 1) * 8);
 					DrawText(renderer, element.choice_list[element.current_choice], current_x, element.y, element.choice_color.red, element.choice_color.green, element.choice_color.blue);
 				}
 			}
+		}
+
+		template <typename RendererType, typename ElementType, typename DrawTextFunctionType> requires HasText<ElementType> && HasXY<ElementType> && HasColor<ElementType>
+		&& HasSelectColor<ElementType> && HasValueColor<ElementType> && HasSelect<ElementType> && HasValue<ElementType> && HasHidden<ElementType>
+		void DrawElement(RendererType& renderer, ElementType& element)
+		{
+			if (!element.hidden)
+			{
+				DrawTextFunctionType DrawText;
+				ColorData& current_color = !element.select ? element.color : element.select_color;
+				std::string text_data;
+				fmt::format_to(std::back_inserter(text_data), "{}:", element.text);
+				DrawText(renderer, text_data, element.x, element.y, current_color.red, current_color.green, current_color.blue);
+				int32_t current_x = element.x + ((text_data.size() + 1) * 8);
+				text_data = "";
+				fmt::format_to(std::back_inserter(text_data), "{}", element.value);
+				DrawText(renderer, text_data, current_x, element.y, element.value_color.red, element.value_color.green, element.value_color.blue);
+			}
+		}
+
+		template <typename RendererType, typename ElementType, typename DrawTextFunctionType> requires HasText<ElementType> && HasXY<ElementType> && HasColor<ElementType>
+		&& HasSelectColor<ElementType> && HasSelect<ElementType>
+		void DrawElement(RendererType& renderer, ElementType& element)
+		{
+			DrawTextFunctionType DrawText;
+			ColorData& current_color = !element.select ? element.color : element.select_color;
+			DrawText(renderer, element.text, element.x, element.y, current_color.red, current_color.green, current_color.blue);
+		}
+
+		template <typename RendererType, typename ElementType, typename DrawTextFunctionType> requires HasText<ElementType> && HasXY<ElementType> && HasColor<ElementType>
+		&& HasSelectColor<ElementType> && HasSizeColor<ElementType> && HasSize<ElementType> && HasSelect<ElementType>
+		void DrawElement(RendererType& renderer, ElementType& element)
+		{
+			DrawTextFunctionType DrawText;
+			ColorData& current_color = !element.select ? element.color : element.select_color;
+			DrawText(renderer, element.text, element.x, element.y, current_color.red, current_color.green, current_color.blue);
+			std::string text_data;
+			fmt::format_to(std::back_inserter(text_data), "({} Bytes)", element.size);
+			int32_t current_x = element.x + ((element.text.size() + 1) * 8);
+			DrawText(renderer, text_data, current_x, element.y, element.size_color.red, element.size_color.green, element.size_color.blue);
 		}
 
 		template <typename RendererType, typename ElementType, typename DrawTextFunctionType> requires HasXY<ElementType> && HasStaticElementList<ElementType>
@@ -623,6 +790,7 @@ namespace StarCHIP8
 							current_element.x += element.x;
 							current_element.y += element.y;
 							DrawElement<RendererType, Toggle, DrawTextFunctionType>(renderer, current_element);
+							break;
 						}
 						case SelectableElementType::MultiChoice:
 						{
@@ -630,6 +798,30 @@ namespace StarCHIP8
 							current_element.x += element.x;
 							current_element.y += element.y;
 							DrawElement<RendererType, MultiChoice, DrawTextFunctionType>(renderer, current_element);
+							break;
+						}
+						case SelectableElementType::Value:
+						{
+							Value current_element = std::get<Value>(i.element);
+							current_element.x += element.x;
+							current_element.y += element.y;
+							DrawElement<RendererType, Value, DrawTextFunctionType>(renderer, current_element);
+							break;
+						}
+						case SelectableElementType::Directory:
+						{
+							Directory current_element = std::get<Directory>(i.element);
+							current_element.x += element.x;
+							current_element.y += element.y;
+							DrawElement<RendererType, Directory, DrawTextFunctionType>(renderer, current_element);
+							break;
+						}
+						case SelectableElementType::File:
+						{
+							File current_element = std::get<File>(i.element);
+							current_element.x += element.x;
+							current_element.y += element.y;
+							DrawElement<RendererType, File, DrawTextFunctionType>(renderer, current_element);
 							break;
 						}
 					}

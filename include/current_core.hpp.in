@@ -11,6 +11,7 @@ namespace StarCHIP8
 	inline constexpr std::string CoreName = StarCHIP8::@CHIP8_CORE_NAMESPACE@::CoreName;
 	inline constexpr Resolution DisplayResolution = StarCHIP8::@CHIP8_CORE_NAMESPACE@::DisplayResolution;
 	inline constexpr uint16_t RefreshRate = StarCHIP8::@CHIP8_CORE_NAMESPACE@::RefreshRate;
+	inline constexpr size_t MaximumROMSize = StarCHIP8::@CHIP8_CORE_NAMESPACE@::MaximumROMSize;
 
 	using ROMData = StarCHIP8::@CHIP8_CORE_NAMESPACE@::ROMData;
 }
