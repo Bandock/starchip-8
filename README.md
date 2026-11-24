@@ -11,7 +11,7 @@ Next generation successor to Hyper BandCHIP with the compile-time core selection
 
 ## Current Renderer Support
 - OpenGL 2.1 (Work In Progress)
-- OpenGL 3.3 (Work In Progress)
+- OpenGL 3.3
 - OpenGL ES 2.0 (Work In Progress)
 - OpenGL ES 3.0 (Work In Progress)
 
