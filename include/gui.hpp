@@ -4,6 +4,7 @@
 #include <vector>
 #include <concepts>
 #include <variant>
+#include <ranges>
 #include <fmt/core.h>
 
 namespace StarCHIP8
@@ -131,9 +132,21 @@ namespace StarCHIP8
 		};
 
 		template <typename T>
+		concept HasSelectableElementsPerPage = requires(T obj)
+		{
+			{ obj.selectable_elements_per_page } -> std::convertible_to<uint16_t>;
+		};
+
+		template <typename T>
 		concept HasCurrentSelectableMenuItem = requires(T obj)
 		{
 			{ obj.current_selectable_menu_item } -> std::convertible_to<size_t>;
+		};
+
+		template <typename T>
+		concept HasCurrentPage = requires(T obj)
+		{
+			{ obj.current_page } -> std::convertible_to<size_t>;
 		};
 
 		template <typename T>
@@ -282,15 +295,18 @@ namespace StarCHIP8
 		{
 			int32_t x;
 			int32_t y;
+			uint16_t selectable_elements_per_page;
 			std::vector<StaticElementData> static_element_list;
 			std::vector<SelectableElementData> selectable_element_list;
 			size_t current_selectable_menu_item;
+			size_t current_page;
+			int16_t page_change_event;
 			bool hidden;
 		};
 
 		struct MenuUp
 		{
-			void operator()(Menu &menu)
+			int16_t operator()(Menu &menu)
 			{
 				size_t selectable_element_count = menu.selectable_element_list.size();
 				if (selectable_element_count > 0)
@@ -342,6 +358,8 @@ namespace StarCHIP8
 					while (change)
 					{
 						menu.current_selectable_menu_item = (menu.current_selectable_menu_item == 0) ? selectable_element_count - 1 : menu.current_selectable_menu_item - 1;
+						size_t previous_page = menu.current_page;
+						menu.current_page = menu.current_selectable_menu_item / menu.selectable_elements_per_page;
 						switch (menu.selectable_element_list[menu.current_selectable_menu_item].type)
 						{
 							case SelectableElementType::Button:
@@ -390,14 +408,19 @@ namespace StarCHIP8
 								break;
 							}
 						}
+						if (menu.current_page != previous_page)
+						{
+							return menu.page_change_event;
+						}
 					}
 				}
+				return -1;
 			}
 		};
 
 		struct MenuDown
 		{
-			void operator()(Menu &menu)
+			int16_t operator()(Menu &menu)
 			{
 				size_t selectable_element_count = menu.selectable_element_list.size();
 				if (selectable_element_count > 0)
@@ -449,6 +472,8 @@ namespace StarCHIP8
 					while (change)
 					{
 						menu.current_selectable_menu_item = (menu.current_selectable_menu_item == selectable_element_count - 1) ? 0 : menu.current_selectable_menu_item + 1;
+						size_t previous_page = menu.current_page;
+						menu.current_page = menu.current_selectable_menu_item / menu.selectable_elements_per_page;
 						switch (menu.selectable_element_list[menu.current_selectable_menu_item].type)
 						{
 							case SelectableElementType::Button:
@@ -497,8 +522,13 @@ namespace StarCHIP8
 								break;
 							}
 						}
+						if (menu.current_page != previous_page)
+						{
+							return menu.page_change_event;
+						}
 					}
 				}
+				return -1;
 			}
 		};
 
@@ -626,6 +656,16 @@ namespace StarCHIP8
 						element.toggle = (!element.toggle) ? true : false;
 						return element.activate_event;
 					}
+					case SelectableElementType::Directory:
+					{
+						Directory& element = std::get<Directory>(menu.selectable_element_list[menu.current_selectable_menu_item].element);
+						return element.activate_event;
+					}
+					case SelectableElementType::File:
+					{
+						File& element = std::get<File>(menu.selectable_element_list[menu.current_selectable_menu_item].element);
+						return element.activate_event;
+					}
 				}
 				return -1;
 			}
@@ -744,8 +784,8 @@ namespace StarCHIP8
 			DrawText(renderer, text_data, current_x, element.y, element.size_color.red, element.size_color.green, element.size_color.blue);
 		}
 
-		template <typename RendererType, typename ElementType, typename DrawTextFunctionType> requires HasXY<ElementType> && HasStaticElementList<ElementType>
-		&& HasSelectableElementList<ElementType>
+		template <typename RendererType, typename ElementType, typename DrawTextFunctionType> requires HasXY<ElementType> && HasSelectableElementsPerPage<ElementType>
+		&& HasStaticElementList<ElementType> && HasSelectableElementList<ElementType> && HasCurrentPage<ElementType>
 		void DrawElement(RendererType& renderer, ElementType& element)
 		{
 			if (!element.hidden)
@@ -772,7 +812,12 @@ namespace StarCHIP8
 						}
 					}
 				}
-				for (auto& i : element.selectable_element_list)
+				size_t selectable_element_count = element.selectable_elements_per_page;
+				if (selectable_element_count * (element.current_page + 1) > element.selectable_element_list.size())
+				{
+					selectable_element_count = element.selectable_element_list.size() % element.selectable_elements_per_page;
+				}
+				for (auto& i : std::views::counted(element.selectable_element_list.begin() + (element.selectable_elements_per_page * element.current_page), selectable_element_count))
 				{
 					switch (i.type)
 					{

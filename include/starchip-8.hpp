@@ -6,6 +6,7 @@
 #include <expected>
 #include <concepts>
 #include <chrono>
+#include <filesystem>
 #include <SDL3/SDL_main.h>
 #include <fmt/core.h>
 #include "renderer_type.hpp"
@@ -59,6 +60,11 @@ namespace StarCHIP8
 	enum class LoadROMMenuActivateEvent : int16_t
 	{
 		ChangeDirectory, LoadROMFile
+	};
+
+	enum class PageChangeEvent : int16_t
+	{
+		LoadROMPageChange
 	};
 
 	enum class EmulatorOptionsMenuChangedEvent : int16_t
@@ -202,7 +208,20 @@ namespace StarCHIP8
 						}
 						case MenuType::LoadROM:
 						{
-							MenuUp(app.load_rom_menu());
+							GUI::Menu& LoadROMMenu = app.load_rom_menu();
+							PageChangeEvent page_change_event = static_cast<PageChangeEvent>(MenuUp(LoadROMMenu));
+							if (page_change_event == PageChangeEvent::LoadROMPageChange)
+							{
+								size_t page_count = LoadROMMenu.selectable_element_list.size() / LoadROMMenu.selectable_elements_per_page;
+								if (LoadROMMenu.selectable_element_list.size() % LoadROMMenu.selectable_elements_per_page)
+								{
+									++page_count;
+								}
+								std::string LoadROMPageStatus;
+								fmt::format_to(std::back_inserter(LoadROMPageStatus), "{}/{}", LoadROMMenu.current_page + 1, page_count);
+								GUI::Status& PageStatus = std::get<GUI::Status>(LoadROMMenu.static_element_list[1].element);
+								PageStatus.status = std::move(LoadROMPageStatus);
+							}
 							break;
 						}
 						case MenuType::EmulatorOptions:
@@ -226,7 +245,20 @@ namespace StarCHIP8
 						}
 						case MenuType::LoadROM:
 						{
-							MenuDown(app.load_rom_menu());
+							GUI::Menu& LoadROMMenu = app.load_rom_menu();
+							PageChangeEvent page_change_event = static_cast<PageChangeEvent>(MenuDown(LoadROMMenu));
+							if (page_change_event == PageChangeEvent::LoadROMPageChange)
+							{
+								size_t page_count = LoadROMMenu.selectable_element_list.size() / LoadROMMenu.selectable_elements_per_page;
+								if (LoadROMMenu.selectable_element_list.size() % LoadROMMenu.selectable_elements_per_page)
+								{
+									++page_count;
+								}
+								std::string LoadROMPageStatus;
+								fmt::format_to(std::back_inserter(LoadROMPageStatus), "{}/{}", LoadROMMenu.current_page + 1, page_count);
+								GUI::Status& PageStatus = std::get<GUI::Status>(LoadROMMenu.static_element_list[1].element);
+								PageStatus.status = std::move(LoadROMPageStatus);
+							}
 							break;
 						}
 						case MenuType::EmulatorOptions:
@@ -334,11 +366,70 @@ namespace StarCHIP8
 						}
 						case MenuType::LoadROM:
 						{
-							LoadROMMenuActivateEvent activate_event = static_cast<LoadROMMenuActivateEvent>(MenuActivate(app.load_rom_menu()));
+							GUI::Menu& LoadROMMenu = app.load_rom_menu();
+							LoadROMMenuActivateEvent activate_event = static_cast<LoadROMMenuActivateEvent>(MenuActivate(LoadROMMenu));
 							switch (activate_event)
 							{
 								case LoadROMMenuActivateEvent::ChangeDirectory:
 								{
+									GUI::Directory& SelectedDirectory = std::get<GUI::Directory>(LoadROMMenu.selectable_element_list[LoadROMMenu.current_selectable_menu_item].element);
+									std::filesystem::path current_path = std::filesystem::current_path();
+									current_path = current_path / SelectedDirectory.text;
+									std::filesystem::current_path(current_path);
+									int32_t rom_directory_contents_current_y = 30;
+
+									std::vector<GUI::SelectableElementData> LoadROMDirectoryContents;
+									LoadROMDirectoryContents.push_back(
+										GUI::SelectableElementData
+										{
+											GUI::SelectableElementType::Directory,
+											GUI::Directory{ "..", 0, rom_directory_contents_current_y, GUI::ColorData{ 0xA0, 0xA0, 0xA0 }, GUI::ColorData{ 0xA0, 0x00, 0x00 }, static_cast<int16_t>(LoadROMMenuActivateEvent::ChangeDirectory), true}
+										}
+									);
+									rom_directory_contents_current_y += 10;
+									for (auto& i : std::filesystem::directory_iterator("."))
+									{
+										const std::filesystem::path& entry_path = i.path();
+										if (i.is_directory())
+										{
+											LoadROMDirectoryContents.push_back(
+												GUI::SelectableElementData
+												{
+													GUI::SelectableElementType::Directory,
+													GUI::Directory{ entry_path.filename().string(), 0, rom_directory_contents_current_y, GUI::ColorData{ 0xA0, 0xA0, 0xA0 }, GUI::ColorData{ 0xA0, 0x00, 0x00 }, static_cast<int16_t>(LoadROMMenuActivateEvent::ChangeDirectory), false }
+												}
+											);
+											rom_directory_contents_current_y = (LoadROMDirectoryContents.size() % LoadROMMenu.selectable_elements_per_page) ? rom_directory_contents_current_y + 10 : 30;
+										}
+										else
+										{
+											size_t file_size = i.file_size();
+											if (file_size <= MaximumROMSize)
+											{
+												LoadROMDirectoryContents.push_back(
+													GUI::SelectableElementData
+													{
+														GUI::SelectableElementType::File,
+														GUI::File{ entry_path.filename().string(), 0, rom_directory_contents_current_y, GUI::ColorData{ 0x00, 0xC0, 0x00 }, GUI::ColorData{ 0xC0, 0x00, 0xC0 }, GUI::ColorData{ 0xC0, 0xC0, 0x00 }, file_size, -1, false }
+													}
+												);
+												rom_directory_contents_current_y = (LoadROMDirectoryContents.size() % 20) ? rom_directory_contents_current_y + 10 : 30;
+											}
+										}
+									}
+									size_t load_rom_menu_page_count = LoadROMDirectoryContents.size() / LoadROMMenu.selectable_elements_per_page;
+									if (LoadROMDirectoryContents.size() % LoadROMMenu.selectable_elements_per_page)
+									{
+										++load_rom_menu_page_count;
+									}
+									std::string LoadROMPageStatus;
+									fmt::format_to(std::back_inserter(LoadROMPageStatus), "{}/{}", 1, load_rom_menu_page_count);
+									LoadROMMenu.current_page = 0;
+									GUI::Status& PageStatus = std::get<GUI::Status>(LoadROMMenu.static_element_list[1].element);
+									PageStatus.status = std::move(LoadROMPageStatus);
+									LoadROMMenu.selectable_element_list = std::move(LoadROMDirectoryContents);
+									LoadROMMenu.current_selectable_menu_item = 0;
+									app.DrawCurrentMenu();
 									break;
 								}
 							}
