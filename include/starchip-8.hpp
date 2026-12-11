@@ -6,6 +6,7 @@
 #include <expected>
 #include <concepts>
 #include <chrono>
+#include <fstream>
 #include <filesystem>
 #include <SDL3/SDL_main.h>
 #include <fmt/core.h>
@@ -49,12 +50,12 @@ namespace StarCHIP8
 
 	enum class MenuType
 	{
-		Main, LoadROM, EmulatorOptions
+		Main, LoadROM, MachineOptions, EmulatorOptions
 	};
 
 	enum class MainMenuActivateEvent : int16_t
 	{
-		EnterEmulatorOptions, EnterLoadROM, ExitEmulator
+		SwitchToMachine, EnterMachineOptions, EnterEmulatorOptions, EnterLoadROM, ExitEmulator
 	};
 
 	enum class LoadROMMenuActivateEvent : int16_t
@@ -65,6 +66,16 @@ namespace StarCHIP8
 	enum class PageChangeEvent : int16_t
 	{
 		LoadROMPageChange
+	};
+
+	enum class MachineOptionsMenuChangedEvent : int16_t
+	{
+		IPSChanged, IPSModifierChanged
+	};
+
+	enum class MachineOptionsMenuActivateEvent : int16_t
+	{
+		ReturnToMainMenu
 	};
 
 	enum class EmulatorOptionsMenuChangedEvent : int16_t
@@ -131,6 +142,11 @@ namespace StarCHIP8
 									GUI::DrawElement<OpenGL::OpenGL33::Renderer, GUI::Menu, OpenGL::OpenGL33::DrawText>(*CurrentRenderer, LoadROMMenu);
 									break;
 								}
+								case MenuType::MachineOptions:
+								{
+									GUI::DrawElement<OpenGL::OpenGL33::Renderer, GUI::Menu, OpenGL::OpenGL33::DrawText>(*CurrentRenderer, MachineOptionsMenu);
+									break;
+								}
 								case MenuType::EmulatorOptions:
 								{
 									GUI::DrawElement<OpenGL::OpenGL33::Renderer, GUI::Menu, OpenGL::OpenGL33::DrawText>(*CurrentRenderer, EmulatorOptionsMenu);
@@ -142,6 +158,26 @@ namespace StarCHIP8
 						break;
 					}
 				}
+			}
+
+			inline RendererType current_renderer_type() const
+			{
+				return CurrentRendererType;
+			}
+
+			inline RendererVariant& current_renderer()
+			{
+				return CurrentRenderer;
+			}
+
+			inline MachineCore& machine()
+			{
+				return Machine;
+			}
+
+			inline void operation_mode(OperationMode mode)
+			{
+				current_operation_mode = mode;
 			}
 
 			inline void current_menu(MenuType menu)
@@ -169,12 +205,17 @@ namespace StarCHIP8
 				return LoadROMMenu;
 			}
 
+			inline GUI::Menu &machine_options()
+			{
+				return MachineOptionsMenu;
+			}
+
 			inline GUI::Menu &emulator_options()
 			{
 				return EmulatorOptionsMenu;
 			}
 		private:
-			Application(GUI::Menu &&MainMenu, GUI::Menu &&LoadROMMenu, GUI::Menu &&EmulatorOptionsMenu);
+			Application(GUI::Menu &&MainMenu, GUI::Menu &&LoadROMMenu, GUI::Menu &&MachineOptionsMenu, GUI::Menu &&EmulatorOptionsMenu);
 
 			std::chrono::high_resolution_clock::time_point current_tp;
 			uint64_t refresh_accumulator;
@@ -187,7 +228,7 @@ namespace StarCHIP8
 			MenuType current_menu_;
 			bool exit_;
 
-			GUI::Menu MainMenu, LoadROMMenu, EmulatorOptionsMenu;
+			GUI::Menu MainMenu, LoadROMMenu, MachineOptionsMenu, EmulatorOptionsMenu;
 	};
 
 	struct MenuKeyDown
@@ -223,6 +264,10 @@ namespace StarCHIP8
 								PageStatus.status = std::move(LoadROMPageStatus);
 							}
 							break;
+						}
+						case MenuType::MachineOptions:
+						{
+							MenuUp(app.machine_options());
 						}
 						case MenuType::EmulatorOptions:
 						{
@@ -261,6 +306,11 @@ namespace StarCHIP8
 							}
 							break;
 						}
+						case MenuType::MachineOptions:
+						{
+							MenuDown(app.machine_options());
+							break;
+						}
 						case MenuType::EmulatorOptions:
 						{
 							MenuDown(app.emulator_options());
@@ -283,6 +333,33 @@ namespace StarCHIP8
 						{
 							break;
 						}
+						case MenuType::MachineOptions:
+						{
+							GUI::Menu& MachineOptions = app.machine_options();
+							MachineOptionsMenuChangedEvent changed_event = static_cast<MachineOptionsMenuChangedEvent>(MenuLeft(MachineOptions));
+							switch (changed_event)
+							{
+								case MachineOptionsMenuChangedEvent::IPSChanged:
+								{
+									GUI::Value& InstructionsPerSecond = std::get<GUI::Value>(MachineOptions.selectable_element_list[0].element);
+									app.machine().instructions_per_second(static_cast<uint32_t>(InstructionsPerSecond.value));
+									break;
+								}
+								case MachineOptionsMenuChangedEvent::IPSModifierChanged:
+								{
+									GUI::Value& InstructionsPerSecond = std::get<GUI::Value>(MachineOptions.selectable_element_list[0].element);
+									GUI::Value& IPSModifier = std::get<GUI::Value>(MachineOptions.selectable_element_list[1].element);
+									int32_t NewIPSModifier = RefreshRate;
+									for (int32_t i = 0; i < IPSModifier.value; ++i)
+									{
+										NewIPSModifier *= 10;
+									}
+									InstructionsPerSecond.modifier = NewIPSModifier;
+									break;
+								}
+							}
+							break;
+						}
 						case MenuType::EmulatorOptions:
 						{
 							GUI::Menu& EmulatorOptions = app.emulator_options();
@@ -291,7 +368,7 @@ namespace StarCHIP8
 							{
 								case EmulatorOptionsMenuChangedEvent::RendererChanged:
 								{
-									GUI::Button& CommitChanges = std::get<GUI::Button>(EmulatorOptions.selectable_element_list[1].element);
+									GUI::Button& CommitChanges = std::get<GUI::Button>(EmulatorOptions.selectable_element_list[2].element);
 									CommitChanges.disabled = false;
 									break;
 								}
@@ -315,6 +392,33 @@ namespace StarCHIP8
 						{
 							break;
 						}
+						case MenuType::MachineOptions:
+						{
+							GUI::Menu& MachineOptions = app.machine_options();
+							MachineOptionsMenuChangedEvent changed_event = static_cast<MachineOptionsMenuChangedEvent>(MenuRight(MachineOptions));
+							switch (changed_event)
+							{
+								case MachineOptionsMenuChangedEvent::IPSChanged:
+								{
+									GUI::Value& InstructionsPerSecond = std::get<GUI::Value>(MachineOptions.selectable_element_list[0].element);
+									app.machine().instructions_per_second(static_cast<uint32_t>(InstructionsPerSecond.value));
+									break;
+								}
+								case MachineOptionsMenuChangedEvent::IPSModifierChanged:
+								{
+									GUI::Value& InstructionsPerSecond = std::get<GUI::Value>(MachineOptions.selectable_element_list[0].element);
+									GUI::Value& IPSModifier = std::get<GUI::Value>(MachineOptions.selectable_element_list[1].element);
+									int32_t NewIPSModifier = RefreshRate;
+									for (int32_t i = 0; i < IPSModifier.value; ++i)
+									{
+										NewIPSModifier *= 10;
+									}
+									InstructionsPerSecond.modifier = NewIPSModifier;
+									break;
+								}
+							}
+							break;
+						}
 						case MenuType::EmulatorOptions:
 						{
 							GUI::Menu& EmulatorOptions = app.emulator_options();
@@ -323,7 +427,7 @@ namespace StarCHIP8
 							{
 								case EmulatorOptionsMenuChangedEvent::RendererChanged:
 								{
-									GUI::Button& CommitChanges = std::get<GUI::Button>(EmulatorOptions.selectable_element_list[1].element);
+									GUI::Button& CommitChanges = std::get<GUI::Button>(EmulatorOptions.selectable_element_list[2].element);
 									CommitChanges.disabled = false;
 									break;
 								}
@@ -344,9 +448,37 @@ namespace StarCHIP8
 							MainMenuActivateEvent activate_event = static_cast<MainMenuActivateEvent>(MenuActivate(app.main_menu()));
 							switch (activate_event)
 							{
+								case MainMenuActivateEvent::SwitchToMachine:
+								{
+									if (app.machine().rom_loaded())
+									{
+										RendererVariant& CurrentRenderer = app.current_renderer();
+										switch (app.current_renderer_type())
+										{
+											case RendererType::OpenGL_33:
+											{
+												if constexpr (RendererSupport.OpenGL33)
+												{
+													std::unique_ptr<OpenGL::OpenGL33::Renderer> Renderer = std::move(std::get<std::unique_ptr<OpenGL::OpenGL33::Renderer>>(CurrentRenderer));
+													SetDisplayType(*Renderer, DisplayType::Machine);
+													CurrentRenderer = std::move(Renderer);
+													app.operation_mode(OperationMode::Machine);
+												}
+												break;
+											}
+										}
+									}
+									break;
+								}
 								case MainMenuActivateEvent::EnterLoadROM:
 								{
 									app.current_menu(MenuType::LoadROM);
+									app.DrawCurrentMenu();
+									break;
+								}
+								case MainMenuActivateEvent::EnterMachineOptions:
+								{
+									app.current_menu(MenuType::MachineOptions);
 									app.DrawCurrentMenu();
 									break;
 								}
@@ -410,7 +542,7 @@ namespace StarCHIP8
 													GUI::SelectableElementData
 													{
 														GUI::SelectableElementType::File,
-														GUI::File{ entry_path.filename().string(), 0, rom_directory_contents_current_y, GUI::ColorData{ 0x00, 0xC0, 0x00 }, GUI::ColorData{ 0xC0, 0x00, 0xC0 }, GUI::ColorData{ 0xC0, 0xC0, 0x00 }, file_size, -1, false }
+														GUI::File{ entry_path.filename().string(), 0, rom_directory_contents_current_y, GUI::ColorData{ 0x00, 0xC0, 0x00 }, GUI::ColorData{ 0xC0, 0x00, 0xC0 }, GUI::ColorData{ 0xC0, 0xC0, 0x00 }, file_size, static_cast<int16_t>(LoadROMMenuActivateEvent::LoadROMFile), false}
 													}
 												);
 												rom_directory_contents_current_y = (LoadROMDirectoryContents.size() % 20) ? rom_directory_contents_current_y + 10 : 30;
@@ -432,8 +564,36 @@ namespace StarCHIP8
 									app.DrawCurrentMenu();
 									break;
 								}
+								case LoadROMMenuActivateEvent::LoadROMFile:
+								{
+									GUI::Menu& MainMenu = app.main_menu();
+									GUI::File& SelectedROMFile = std::get<GUI::File>(LoadROMMenu.selectable_element_list[LoadROMMenu.current_selectable_menu_item].element);
+									std::ifstream ROMFileStream(SelectedROMFile.text, std::ios::binary);
+									std::unique_ptr<ROMData> NewROMData = std::make_unique<ROMData>();
+									ROMFileStream.read(reinterpret_cast<char *>(NewROMData.get()), SelectedROMFile.size);
+									MachineCore& machine = app.machine();
+									machine.ROM(std::move(NewROMData));
+									GUI::Status& CurrentROMStatus = std::get<GUI::Status>(MainMenu.static_element_list[3].element);
+									CurrentROMStatus.status = SelectedROMFile.text;
+									app.current_menu(MenuType::Main);
+									app.DrawCurrentMenu();
+									break;
+								}
 							}
 							break;
+						}
+						case MenuType::MachineOptions:
+						{
+							MachineOptionsMenuActivateEvent activate_event = static_cast<MachineOptionsMenuActivateEvent>(MenuActivate(app.machine_options()));
+							switch (activate_event)
+							{
+								case MachineOptionsMenuActivateEvent::ReturnToMainMenu:
+								{
+									app.current_menu(MenuType::Main);
+									app.DrawCurrentMenu();
+									break;
+								}
+							}
 						}
 						case MenuType::EmulatorOptions:
 						{
@@ -467,6 +627,12 @@ namespace StarCHIP8
 							app.DrawCurrentMenu();
 							break;
 						}
+						case MenuType::MachineOptions:
+						{
+							app.current_menu(MenuType::Main);
+							app.DrawCurrentMenu();
+							break;
+						}
 						case MenuType::EmulatorOptions:
 						{
 							app.current_menu(MenuType::Main);
@@ -485,6 +651,214 @@ namespace StarCHIP8
 		void operator()(Application& app, SDL_Scancode scancode, uint16_t modifiers)
 		{
 
+		}
+	};
+
+	struct MachineKeyDown
+	{
+		void operator()(Application& app, SDL_Scancode scancode)
+		{
+			MachineCore& Machine = app.machine();
+			switch (scancode)
+			{
+				case SDL_SCANCODE_ESCAPE:
+				{
+					RendererVariant& CurrentRenderer = app.current_renderer();
+					switch (app.current_renderer_type())
+					{
+						case RendererType::OpenGL_21:
+						{
+							if constexpr (RendererSupport.OpenGL21)
+							{
+							}
+							break;
+						}
+						case RendererType::OpenGL_33:
+						{
+							if constexpr (RendererSupport.OpenGL33)
+							{
+								std::unique_ptr<OpenGL::OpenGL33::Renderer> Renderer = std::move(std::get<std::unique_ptr<OpenGL::OpenGL33::Renderer>>(CurrentRenderer));
+								SetDisplayType(*Renderer, DisplayType::Emulator);
+								CurrentRenderer = std::move(Renderer);
+							}
+							break;
+						}
+					}
+					app.operation_mode(OperationMode::Menu);
+					break;
+				}
+				case SDL_SCANCODE_1:
+				{
+					Machine.key(0x1, true);
+					break;
+				}
+				case SDL_SCANCODE_2:
+				{
+					Machine.key(0x2, true);
+					break;
+				}
+				case SDL_SCANCODE_3:
+				{
+					Machine.key(0x3, true);
+					break;
+				}
+				case SDL_SCANCODE_4:
+				{
+					Machine.key(0xC, true);
+					break;
+				}
+				case SDL_SCANCODE_Q:
+				{
+					Machine.key(0x4, true);
+					break;
+				}
+				case SDL_SCANCODE_W:
+				{
+					Machine.key(0x5, true);
+					break;
+				}
+				case SDL_SCANCODE_E:
+				{
+					Machine.key(0x6, true);
+					break;
+				}
+				case SDL_SCANCODE_R:
+				{
+					Machine.key(0xD, true);
+					break;
+				}
+				case SDL_SCANCODE_A:
+				{
+					Machine.key(0x7, true);
+					break;
+				}
+				case SDL_SCANCODE_S:
+				{
+					Machine.key(0x8, true);
+					break;
+				}
+				case SDL_SCANCODE_D:
+				{
+					Machine.key(0x9, true);
+					break;
+				}
+				case SDL_SCANCODE_F:
+				{
+					Machine.key(0xE, true);
+					break;
+				}
+				case SDL_SCANCODE_Z:
+				{
+					Machine.key(0xA, true);
+					break;
+				}
+				case SDL_SCANCODE_X:
+				{
+					Machine.key(0x0, true);
+					break;
+				}
+				case SDL_SCANCODE_C:
+				{
+					Machine.key(0xB, true);
+					break;
+				}
+				case SDL_SCANCODE_V:
+				{
+					Machine.key(0xF, true);
+					break;
+				}
+			}
+		}
+	};
+
+	struct MachineKeyUp
+	{
+		void operator()(Application& app, SDL_Scancode scancode)
+		{
+			MachineCore& Machine = app.machine();
+			switch (scancode)
+			{
+				case SDL_SCANCODE_1:
+				{
+					Machine.key(0x1, false);
+					break;
+				}
+				case SDL_SCANCODE_2:
+				{
+					Machine.key(0x2, false);
+					break;
+				}
+				case SDL_SCANCODE_3:
+				{
+					Machine.key(0x3, false);
+					break;
+				}
+				case SDL_SCANCODE_4:
+				{
+					Machine.key(0xC, false);
+					break;
+				}
+				case SDL_SCANCODE_Q:
+				{
+					Machine.key(0x4, false);
+					break;
+				}
+				case SDL_SCANCODE_W:
+				{
+					Machine.key(0x5, false);
+					break;
+				}
+				case SDL_SCANCODE_E:
+				{
+					Machine.key(0x6, false);
+					break;
+				}
+				case SDL_SCANCODE_R:
+				{
+					Machine.key(0xD, false);
+					break;
+				}
+				case SDL_SCANCODE_A:
+				{
+					Machine.key(0x7, false);
+					break;
+				}
+				case SDL_SCANCODE_S:
+				{
+					Machine.key(0x8, false);
+					break;
+				}
+				case SDL_SCANCODE_D:
+				{
+					Machine.key(0x9, false);
+					break;
+				}
+				case SDL_SCANCODE_F:
+				{
+					Machine.key(0xE, false);
+					break;
+				}
+				case SDL_SCANCODE_Z:
+				{
+					Machine.key(0xA, false);
+					break;
+				}
+				case SDL_SCANCODE_X:
+				{
+					Machine.key(0x0, false);
+					break;
+				}
+				case SDL_SCANCODE_C:
+				{
+					Machine.key(0xB, false);
+					break;
+				}
+				case SDL_SCANCODE_V:
+				{
+					Machine.key(0xF, false);
+					break;
+				}
+			}
 		}
 	};
 }

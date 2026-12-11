@@ -241,6 +241,7 @@ namespace StarCHIP8
 			int32_t value;
 			int32_t min;
 			int32_t max;
+			int32_t modifier;
 			int16_t changed_event;
 			bool select;
 			bool hidden;
@@ -573,7 +574,7 @@ namespace StarCHIP8
 						Value& element = std::get<Value>(menu.selectable_element_list[menu.current_selectable_menu_item].element);
 						if (element.value > element.min)
 						{
-							--element.value;
+							element.value = std::clamp(element.value - element.modifier, element.min, element.max);
 							return element.changed_event;
 						}
 						break;
@@ -624,7 +625,7 @@ namespace StarCHIP8
 						Value& element = std::get<Value>(menu.selectable_element_list[menu.current_selectable_menu_item].element);
 						if (element.value < element.max)
 						{
-							++element.value;
+							element.value = std::clamp(element.value + element.modifier, element.min, element.max);
 							return element.changed_event;
 						}
 						break;

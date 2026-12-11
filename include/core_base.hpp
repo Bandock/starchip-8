@@ -10,6 +10,11 @@ namespace StarCHIP8
 		int32_t height;
 	};
 
+	enum class DisplayStandard
+	{
+		NTSC, PAL
+	};
+
 	enum class HexKey : uint8_t
 	{
 		Key_0 = 0x0, Key_1 = 0x1, Key_2 = 0x2, Key_3 = 0x3,

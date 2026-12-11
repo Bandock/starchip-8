@@ -7,7 +7,7 @@ Next generation successor to Hyper BandCHIP with the compile-time core selection
 - [GLEW](http://glew.sourceforge.net) (Necessary for OpenGL 2.1 and/or OpenGL 3.3 renderer support)
 - [SDL3](https://github.com/libsdl-org/SDL/releases/) (Latest stable development versions should work fine)
 - [libmsbtfont](https://github.com/Bandock/libmsbtfont) (Minimum is 0.2.1, though should compile with/use the latest build)
-- C++ Compiler with C++23 Support (Uses Expected, Concept, and other features)
+- C++ Compiler with C++23 Support (Uses Expected, Concepts, and other features)
 
 ## Current Renderer Support
 - OpenGL 2.1 (Work In Progress)

@@ -92,6 +92,16 @@ elseif (CHIP8_CORE STREQUAL "CHIP-8X")
   set(CHIP8_CORE_NAMESPACE "CHIP8X")
 endif ()
 
+set(CHIP8_DISPLAY_STANDARD "NTSC" CACHE STRING "Display Standard to use for the final executable (affects CHIP-8's refresh rate as well as all the timers).")
+set_property(CACHE CHIP8_DISPLAY_STANDARD PROPERTY STRINGS
+"NTSC;PAL")
+
+if (CHIP8_DISPLAY_STANDARD STREQUAL "NTSC")
+  set(CHIP8_DISPLAY_TIMING 60)
+elseif (CHIP8_DISPLAY_STANDARD STREQUAL "PAL")
+  set(CHIP8_DISPLAY_TIMING 50)
+endif ()
+
 set(CHIP8_FONT "VIP" CACHE STRING "Font to use in conjunction with the core.")
 set_property(CACHE CHIP8_FONT PROPERTY STRINGS
 "VIP")

@@ -9,8 +9,9 @@ namespace StarCHIP8
 	using MachineCore = StarCHIP8::@CHIP8_CORE_NAMESPACE@::Core<StarCHIP8::Fonts::@CHIP8_FONT@::LoResFonts, StarCHIP8::Fonts::@CHIP8_FONT@::HiResFonts>;
 
 	inline constexpr std::string CoreName = StarCHIP8::@CHIP8_CORE_NAMESPACE@::CoreName;
+	inline constexpr DisplayStandard CurrentDisplayStandard = DisplayStandard::@CHIP8_DISPLAY_STANDARD@;
 	inline constexpr Resolution DisplayResolution = StarCHIP8::@CHIP8_CORE_NAMESPACE@::DisplayResolution;
-	inline constexpr uint16_t RefreshRate = StarCHIP8::@CHIP8_CORE_NAMESPACE@::RefreshRate;
+	inline constexpr uint16_t RefreshRate = @CHIP8_DISPLAY_TIMING@;
 	inline constexpr size_t MaximumROMSize = StarCHIP8::@CHIP8_CORE_NAMESPACE@::MaximumROMSize;
 
 	using ROMData = StarCHIP8::@CHIP8_CORE_NAMESPACE@::ROMData;

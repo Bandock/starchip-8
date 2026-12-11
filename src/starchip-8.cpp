@@ -6,8 +6,9 @@
 #include <string>
 #include <filesystem>
 
-StarCHIP8::Application::Application(GUI::Menu &&MainMenu, GUI::Menu &&LoadROMMenu, GUI::Menu &&EmulatorOptionsMenu) : MainWindow(nullptr), MainContext(nullptr), refresh_accumulator(0.0),
-current_operation_mode(OperationMode::Menu), current_menu_(MenuType::Main), exit_(false), MainMenu(MainMenu), LoadROMMenu(LoadROMMenu), EmulatorOptionsMenu(EmulatorOptionsMenu)
+StarCHIP8::Application::Application(GUI::Menu &&MainMenu, GUI::Menu &&LoadROMMenu, GUI::Menu &&MachineOptionsMenu, GUI::Menu &&EmulatorOptionsMenu) : MainWindow(nullptr), MainContext(nullptr), refresh_accumulator(0.0),
+current_operation_mode(OperationMode::Menu), current_menu_(MenuType::Main), exit_(false), MainMenu(MainMenu), LoadROMMenu(LoadROMMenu), MachineOptionsMenu(MachineOptionsMenu),
+EmulatorOptionsMenu(EmulatorOptionsMenu)
 {
 }
 
@@ -21,6 +22,7 @@ StarCHIP8::Application::Application(Application &&App)
 	exit_ = App.exit_;
 	MainMenu = std::move(App.MainMenu);
 	LoadROMMenu = std::move(App.LoadROMMenu);
+	MachineOptionsMenu = std::move(App.MachineOptionsMenu);
 	EmulatorOptionsMenu = std::move(App.EmulatorOptionsMenu);
 }
 
@@ -58,7 +60,17 @@ std::expected<StarCHIP8::Application, StarCHIP8::ApplicationError> StarCHIP8::Ap
 			GUI::StaticElementData
 			{
 				GUI::StaticElementType::Text,
-				GUI::Text{ CoreName, 0, 280, GUI::ColorData{ 0xC0, 0xC0, 0x00 }, false }
+				GUI::Text{ CoreName, 0, 260, GUI::ColorData{ 0xC0, 0xC0, 0x00 }, false }
+			},
+			GUI::StaticElementData
+			{
+				GUI::StaticElementType::Status,
+				GUI::Status{ "Instructions Per Second", ""}
+			},
+			GUI::StaticElementData
+			{
+				GUI::StaticElementType::Status,
+				GUI::Status{ "Current ROM", "None", 0, 280, GUI::ColorData{ 0x80, 0x80, 0x80 }, GUI::ColorData{ 0x00, 0x80, 0x80 }, false }
 			},
 			GUI::StaticElementData
 			{
@@ -70,7 +82,7 @@ std::expected<StarCHIP8::Application, StarCHIP8::ApplicationError> StarCHIP8::Ap
 			GUI::SelectableElementData
 			{
 				GUI::SelectableElementType::Button,
-				GUI::Button{ "Switch to Machine", 230, 50, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, -1, true, false, false }
+				GUI::Button{ "Switch to Machine", 230, 50, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, static_cast<int16_t>(MainMenuActivateEvent::SwitchToMachine), true, false, false}
 			},
 			GUI::SelectableElementData
 			{
@@ -80,12 +92,17 @@ std::expected<StarCHIP8::Application, StarCHIP8::ApplicationError> StarCHIP8::Ap
 			GUI::SelectableElementData
 			{
 				GUI::SelectableElementType::Button,
-				GUI::Button{ "Emulator Options", 230, 70, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, static_cast<int16_t>(MainMenuActivateEvent::EnterEmulatorOptions), false, false, false}
+				GUI::Button{ "Machine Options", 230, 70, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, static_cast<int16_t>(MainMenuActivateEvent::EnterMachineOptions), false, false, false}
 			},
 			GUI::SelectableElementData
 			{
 				GUI::SelectableElementType::Button,
-				GUI::Button{ "Exit Emulator", 230, 80, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, static_cast<int16_t>(MainMenuActivateEvent::ExitEmulator), false, false, false }
+				GUI::Button{ "Emulator Options", 230, 80, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, static_cast<int16_t>(MainMenuActivateEvent::EnterEmulatorOptions), false, false, false}
+			},
+			GUI::SelectableElementData
+			{
+				GUI::SelectableElementType::Button,
+				GUI::Button{ "Exit Emulator", 230, 90, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, static_cast<int16_t>(MainMenuActivateEvent::ExitEmulator), false, false, false }
 			}
 		},
 		0, 0, -1, false
@@ -125,7 +142,7 @@ std::expected<StarCHIP8::Application, StarCHIP8::ApplicationError> StarCHIP8::Ap
 					GUI::SelectableElementData
 					{
 						GUI::SelectableElementType::File,
-						GUI::File{ entry_path.filename().string(), 0, rom_directory_contents_current_y, GUI::ColorData{ 0x00, 0xC0, 0x00 }, GUI::ColorData{ 0xC0, 0x00, 0xC0 }, GUI::ColorData{ 0xC0, 0xC0, 0x00 }, file_size, -1, false }
+						GUI::File{ entry_path.filename().string(), 0, rom_directory_contents_current_y, GUI::ColorData{ 0x00, 0xC0, 0x00 }, GUI::ColorData{ 0xC0, 0x00, 0xC0 }, GUI::ColorData{ 0xC0, 0xC0, 0x00 }, file_size, static_cast<int16_t>(LoadROMMenuActivateEvent::LoadROMFile), false}
 					}
 				);
 				rom_directory_contents_current_y = (LoadROMDirectoryContents.size() % 20) ? rom_directory_contents_current_y + 10 : 30;
@@ -156,6 +173,38 @@ std::expected<StarCHIP8::Application, StarCHIP8::ApplicationError> StarCHIP8::Ap
 		},
 		std::move(LoadROMDirectoryContents),
 		0, 0, static_cast<int16_t>(PageChangeEvent::LoadROMPageChange), false
+	};
+
+	GUI::Menu MachineOptionsMenu =
+	{
+		160, 30, 65535,
+		std::vector<GUI::StaticElementData>
+		{
+			GUI::StaticElementData
+			{
+				GUI::StaticElementType::Text,
+				GUI::Text{ "Machine Options", 90, 0, GUI::ColorData{ 0xC0, 0xC0, 0xC0 }, false }
+			}
+		},
+		std::vector<GUI::SelectableElementData>
+		{
+			GUI::SelectableElementData
+			{
+				GUI::SelectableElementType::Value,
+				GUI::Value{ "Instructions Per Second ", 0, 50, main_menu_item_color,  main_menu_item_select_color, GUI::ColorData{ 0xC0, 0xC0, 0xC0 }, RefreshRate * 10, RefreshRate, RefreshRate * 5000000, RefreshRate, -1, true, false}
+			},
+			GUI::SelectableElementData
+			{
+				GUI::SelectableElementType::Value,
+				GUI::Value{ "IPS Modifier (Base 10)", 0, 60, main_menu_item_color, main_menu_item_select_color, GUI::ColorData{ 0xC0, 0xC0, 0x00 }, 0, 0, 6, 1, static_cast<int16_t>(MachineOptionsMenuChangedEvent::IPSModifierChanged), false, false}
+			},
+			GUI::SelectableElementData
+			{
+				GUI::SelectableElementType::Button,
+				GUI::Button{ "Return to Main Menu", 60, 100, main_menu_item_color, main_menu_item_select_color, main_menu_item_disabled_color, static_cast<int16_t>(MachineOptionsMenuActivateEvent::ReturnToMainMenu), false, false }
+			}
+		},
+		0, 0, -1, false
 	};
 
 	std::vector<std::string> RendererOptions;
@@ -191,12 +240,12 @@ std::expected<StarCHIP8::Application, StarCHIP8::ApplicationError> StarCHIP8::Ap
 			GUI::SelectableElementData
 			{
 				GUI::SelectableElementType::MultiChoice,
-				GUI::MultiChoice{ "Current Renderer", 60, 50, main_menu_item_color, main_menu_item_select_color, GUI::ColorData{ 0x00, 0x00, 0xC0 }, 0, std::move(RendererOptions), static_cast<int16_t>(EmulatorOptionsMenuChangedEvent::RendererChanged), -1, true, false}
+				GUI::MultiChoice{ "Current Renderer", 60, 50, main_menu_item_color, main_menu_item_select_color, GUI::ColorData{ 0x00, 0x00, 0xC0 }, 0, std::move(RendererOptions), static_cast<int16_t>(EmulatorOptionsMenuChangedEvent::RendererChanged), -1, true, false }
 			},
 			GUI::SelectableElementData
 			{
 				GUI::SelectableElementType::Value,
-				GUI::Value{ "Main Volume", 60, 60, main_menu_item_color, main_menu_item_select_color, GUI::ColorData{ 0xC0, 0xC0, 0xC0 }, 50, 0, 100, -1, false, false }
+				GUI::Value{ "Main Volume", 60, 60, main_menu_item_color, main_menu_item_select_color, GUI::ColorData{ 0xC0, 0xC0, 0xC0 }, 50, 0, 100, 1, -1, false, false }
 			},
 			GUI::SelectableElementData
 			{
@@ -211,7 +260,7 @@ std::expected<StarCHIP8::Application, StarCHIP8::ApplicationError> StarCHIP8::Ap
 		},
 		0, 0, -1, false
 	};
-	return Application(std::move(MainMenu), std::move(LoadROMMenu), std::move(EmulatorOptionsMenu));
+	return Application(std::move(MainMenu), std::move(LoadROMMenu), std::move(MachineOptionsMenu), std::move(EmulatorOptionsMenu));
 }
 
 int32_t StarCHIP8::Application::Run()
@@ -286,6 +335,12 @@ int32_t StarCHIP8::Application::Run()
 							KeyDown(*this, event.key.scancode, event.key.mod);
 							break;
 						}
+						case OperationMode::Machine:
+						{
+							MachineKeyDown KeyDown;
+							KeyDown(*this, event.key.scancode);
+							break;
+						}
 					}
 					break;
 				}
@@ -297,6 +352,12 @@ int32_t StarCHIP8::Application::Run()
 						{
 							MenuKeyUp KeyUp;
 							KeyUp(*this, event.key.scancode, event.key.mod);
+							break;
+						}
+						case OperationMode::Machine:
+						{
+							MachineKeyUp KeyUp;
+							KeyUp(*this, event.key.scancode);
 							break;
 						}
 					}
