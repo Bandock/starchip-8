@@ -65,11 +65,6 @@ std::expected<StarCHIP8::Application, StarCHIP8::ApplicationError> StarCHIP8::Ap
 			GUI::StaticElementData
 			{
 				GUI::StaticElementType::Status,
-				GUI::Status{ "Instructions Per Second", ""}
-			},
-			GUI::StaticElementData
-			{
-				GUI::StaticElementType::Status,
 				GUI::Status{ "Current ROM", "None", 0, 280, GUI::ColorData{ 0x80, 0x80, 0x80 }, GUI::ColorData{ 0x00, 0x80, 0x80 }, false }
 			},
 			GUI::StaticElementData
