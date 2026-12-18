@@ -1,5 +1,7 @@
 #pragma once
 #include <string>
+#include <chrono>
+#include <array>
 #include "core_base.hpp"
 #include "cores/@CHIP8_CORE_INCLUDE@"
 #include "chip8_fonts/@CHIP8_FONT_INCLUDE@"
@@ -7,12 +9,33 @@
 namespace StarCHIP8
 {
 	using MachineCore = StarCHIP8::@CHIP8_CORE_NAMESPACE@::Core<StarCHIP8::Fonts::@CHIP8_FONT@::LoResFonts, StarCHIP8::Fonts::@CHIP8_FONT@::HiResFonts>;
+	using MachineAddressType = StarCHIP8::@CHIP8_CORE_NAMESPACE@::MachineAddressType;
 
 	inline constexpr std::string CoreName = StarCHIP8::@CHIP8_CORE_NAMESPACE@::CoreName;
+	inline constexpr bool UseAddressFlag = StarCHIP8::@CHIP8_CORE_NAMESPACE@::UseAddressFlag;
+	inline constexpr MachineAddressType AddressFlag = StarCHIP8::@CHIP8_CORE_NAMESPACE@::AddressFlag;
 	inline constexpr DisplayStandard CurrentDisplayStandard = DisplayStandard::@CHIP8_DISPLAY_STANDARD@;
 	inline constexpr Resolution DisplayResolution = StarCHIP8::@CHIP8_CORE_NAMESPACE@::DisplayResolution;
-	inline constexpr uint16_t RefreshRate = @CHIP8_DISPLAY_TIMING@;
+	inline constexpr uint8_t KeypadCount = StarCHIP8::@CHIP8_CORE_NAMESPACE@::KeypadCount;
+	inline constexpr uint8_t VoiceCount = StarCHIP8::@CHIP8_CORE_NAMESPACE@::VoiceCount;
+	inline constexpr std::array<uint16_t, 16> LoResFontAddressTable = StarCHIP8::@CHIP8_CORE_NAMESPACE@::LoResFontAddressTable;
 	inline constexpr size_t MaximumROMSize = StarCHIP8::@CHIP8_CORE_NAMESPACE@::MaximumROMSize;
+
+	using MachinePaletteData = StarCHIP8::@CHIP8_CORE_NAMESPACE@::MachinePaletteData;
+
+	constexpr struct
+	{
+		bool VIP_VF_Reset = @CHIP8_MODIFIER_VIP_VF_RESET@;
+		bool CHIP48_Shift = @CHIP8_MODIFIER_CHIP48_SHIFT@;
+		bool CHIP48_LoadStore = @CHIP8_MODIFIER_CHIP48_LOADSTORE@;
+		bool VIP_Display_Interrupt = @CHIP8_MODIFIER_VIP_DISPLAY_INTERRUPT@;
+		bool VIP_Clipping = @CHIP8_MODIFIER_VIP_CLIPPING@;
+	} MachineCoreModifier;
+
+	constexpr struct
+	{
+		bool Plane_Support = @CHIP8_FEATURE_PLANE_SUPPORT@;
+	} MachineCoreFeature;
 
 	using ROMData = StarCHIP8::@CHIP8_CORE_NAMESPACE@::ROMData;
 }

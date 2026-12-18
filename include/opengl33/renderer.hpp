@@ -145,10 +145,12 @@ namespace StarCHIP8
 						return vertices_;
 					}
 
+					/*
 					inline std::array<ColorData<uint8_t>, DisplayResolution.width * DisplayResolution.height> display() const
 					{
 						return display_buffer;
 					}
+					*/
 
 					inline std::vector<GLuint> compiled_shaders() const
 					{
@@ -208,7 +210,7 @@ namespace StarCHIP8
 					size_t current_vertex_;
 					std::array<Vertex, vertex_count> vertices_;
 					std::array<bool, 3> vertex_attribs;
-					std::array<ColorData<uint8_t>, DisplayResolution.width* DisplayResolution.height> display_buffer;
+					// std::array<ColorData<uint8_t>, DisplayResolution.width* DisplayResolution.height> display_buffer;
 
 					std::vector<GLuint> compiled_shaders_;
 					std::vector<GLuint> linked_programs_;

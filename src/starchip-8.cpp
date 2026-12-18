@@ -1,5 +1,6 @@
 ﻿#include "starchip-8.hpp"
 #include "renderer_support.hpp"
+#include "timing.hpp"
 #include <SDL3/SDL_main.h>
 #include <fmt/core.h>
 #include <array>
@@ -70,7 +71,7 @@ std::expected<StarCHIP8::Application, StarCHIP8::ApplicationError> StarCHIP8::Ap
 			GUI::StaticElementData
 			{
 				GUI::StaticElementType::Text,
-				GUI::Text{ VersionStr, 640 - ((static_cast<int>(VersionStr.size()) - 1) * 10), 280, GUI::ColorData{0x40, 0x40, 0xC0}, false }
+				GUI::Text{ VersionStr, 640 - ((static_cast<int32_t>(VersionStr.size()) - 1) * 10), 280, GUI::ColorData{0x40, 0x40, 0xC0}, false }
 			}
 		},
 		std::vector<GUI::SelectableElementData> {
@@ -373,11 +374,18 @@ int32_t StarCHIP8::Application::Run()
 		}
 		uint64_t time_elapsed_count = time_elapsed.count();
 		current_tp = next_tp;
-		refresh_accumulator += time_elapsed_count;
-		if (refresh_accumulator >= std::chrono::nanoseconds(1000000000).count() / RefreshRate)
+		if (current_operation_mode == OperationMode::Machine)
 		{
-			uint64_t frame_count = refresh_accumulator / (std::chrono::nanoseconds(1000000000).count() / RefreshRate);
-			refresh_accumulator -= frame_count * (std::chrono::nanoseconds(1000000000).count() / RefreshRate);
+			if (Machine.run())
+			{
+				machine_execution_tick(Machine, time_elapsed_count);
+			}
+		}
+		refresh_accumulator += time_elapsed_count;
+		if (refresh_accumulator >= RefreshTick)
+		{
+			uint64_t frame_count = refresh_accumulator / RefreshTick;
+			refresh_accumulator -= frame_count * RefreshTick;
 			switch (CurrentRendererType)
 			{
 				case RendererType::OpenGL_21:
@@ -387,6 +395,10 @@ int32_t StarCHIP8::Application::Run()
 				case RendererType::OpenGL_33:
 				{
 					std::unique_ptr<OpenGL::OpenGL33::Renderer> CurrentRenderer = std::move(std::get<std::unique_ptr<OpenGL::OpenGL33::Renderer>>(this->CurrentRenderer));
+					if (current_operation_mode == OperationMode::Machine)
+					{
+						OpenGL::WriteToDisplay<OpenGL::OpenGL33::Renderer>(*CurrentRenderer, Machine.display(), Machine.palette());
+					}
 					OpenGL::Render<OpenGL::OpenGL33::Renderer, true>(*CurrentRenderer);
 					this->CurrentRenderer = std::move(CurrentRenderer);
 					SDL_GL_SwapWindow(MainWindow.get());

@@ -1,4 +1,5 @@
 #pragma once
+#include "colors.hpp"
 #include <cstdint>
 #include <array>
 #include <concepts>
@@ -14,15 +15,6 @@ namespace StarCHIP8
 	concept HasCurrentDisplayType = requires(T obj)
 	{
 		{ obj.current_display_type() } -> std::convertible_to<DisplayType>;
-	};
-
-	template <typename T>
-	struct ColorData
-	{
-		T r;
-		T g;
-		T b;
-		T a;
 	};
 
 	struct Vertex

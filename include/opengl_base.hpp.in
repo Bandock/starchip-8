@@ -75,6 +75,7 @@ namespace StarCHIP8
 		concept HasCurrentProgram = requires(T obj)
 		{
 			{ obj.current_program() } -> std::convertible_to<GLuint>;
+			{ obj.current_program(0u) };
 		};
 
 		template <typename T>
@@ -99,6 +100,7 @@ namespace StarCHIP8
 		concept HasCurrentTexture = requires(T obj)
 		{
 			{ obj.current_texture() } -> std::convertible_to<GLuint>;
+			{ obj.current_texture(0u) };
 		};
 
 		template <typename T>
@@ -117,6 +119,7 @@ namespace StarCHIP8
 		concept HasCurrentFramebufferObject = requires(T obj)
 		{
 			{ obj.current_framebuffer_object() } -> std::convertible_to<GLuint>;
+			{ obj.current_framebuffer_object(0u) };
 		};
 
 		template <typename T>
@@ -410,6 +413,27 @@ namespace StarCHIP8
 			glBufferSubData(GL_ARRAY_BUFFER, 0, text_vertex_count * sizeof(Vertex), vertices.data());
 			glDrawElements(GL_TRIANGLES, indices.size(), GL_UNSIGNED_SHORT, reinterpret_cast<void *>(0));
 			glBufferSubData(GL_ARRAY_BUFFER, 0, text_vertex_count * sizeof(Vertex), renderer.vertices().data());
+		}
+
+		template <typename RendererType> requires HasDisplayTexture<RendererType> && HasCurrentTexture<RendererType>
+		void WriteToDisplay(RendererType &renderer, const std::array<uint8_t, DisplayResolution.width * DisplayResolution.height>& src_display, const MachinePaletteData& palette)
+		{
+			std::array<ColorData<uint8_t>, DisplayResolution.width * DisplayResolution.height> display_buffer;
+			if (renderer.current_texture() != renderer.display_texture())
+			{
+				renderer.current_texture(renderer.display_texture());
+				glBindTexture(GL_TEXTURE_2D, renderer.display_texture());
+			}
+			for (int32_t y = 0; y < DisplayResolution.height; ++y)
+			{
+				for (int32_t x = 0; x < DisplayResolution.width; ++x)
+				{
+					size_t palette_index = src_display[(y * DisplayResolution.width) + x];
+					size_t address = ((DisplayResolution.height - y - 1) * DisplayResolution.width) + x;
+					display_buffer[address] = palette[palette_index < palette.size() ? palette_index : 0];
+				}
+			}
+			glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, DisplayResolution.width, DisplayResolution.height, GL_RGBA_INTEGER, GL_UNSIGNED_BYTE, display_buffer.data());
 		}
 	}
 }

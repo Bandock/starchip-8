@@ -18,7 +18,7 @@ StarCHIP8::OpenGL::OpenGL33::Renderer::Renderer(FontControlData font_ctrl, std::
 	SFBOId(SFBO), CurrentFBOId(0), vertex_attribs{true, true, true}, compiled_shaders_(compiled_shaders), linked_programs_(linked_programs), generated_buffer_objects_(generated_buffer_objects),
 	generated_textures_(generated_textures)
 {
-	std::fill(display_buffer.begin(), display_buffer.end(), ColorData<uint8_t> { 0, 0, 0, 255 });
+	// std::fill(display_buffer.begin(), display_buffer.end(), ColorData<uint8_t> { 0, 0, 0, 255 });
 }
 
 StarCHIP8::OpenGL::OpenGL33::Renderer::Renderer(Renderer&& SrcRenderer)
@@ -27,7 +27,7 @@ StarCHIP8::OpenGL::OpenGL33::Renderer::Renderer(Renderer&& SrcRenderer)
 	font_ctrl = SrcRenderer.font_ctrl;
 	current_vertex_ = SrcRenderer.current_vertex_;
 	vertices_ = std::move(SrcRenderer.vertices_);
-	display_buffer = std::move(SrcRenderer.display_buffer);
+	// display_buffer = std::move(SrcRenderer.display_buffer);
 	PrimaryVertexShaderId = SrcRenderer.PrimaryVertexShaderId;
 	SrcRenderer.PrimaryVertexShaderId = 0;
 	SecondaryFramebufferFragmentShaderId = SrcRenderer.SecondaryFramebufferFragmentShaderId;
@@ -276,11 +276,11 @@ std::expected<StarCHIP8::OpenGL::OpenGL33::Renderer, StarCHIP8::OpenGL::OpenGL33
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 	if (GLEW_ARB_texture_storage)
 	{
-		glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, DisplayResolution.width, DisplayResolution.height);
+		glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8UI, DisplayResolution.width, DisplayResolution.height);
 	}
 	else
 	{
-		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, DisplayResolution.width, DisplayResolution.height, 0, GL_RGBA8, GL_UNSIGNED_BYTE, nullptr);
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8UI, DisplayResolution.width, DisplayResolution.height, 0, GL_RGBA8, GL_UNSIGNED_BYTE, nullptr);
 	}
 	glBindTexture(GL_TEXTURE_2D, SecondaryFramebufferTextureId);
 	glGenFramebuffers(1, &SFBOId);
@@ -289,6 +289,8 @@ std::expected<StarCHIP8::OpenGL::OpenGL33::Renderer, StarCHIP8::OpenGL::OpenGL33
 	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
 	glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 	glViewport(0, 0, 1280, 640);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 	glUseProgram(SecondaryFramebufferProgramId);
 	return Renderer(font_ctrl, vertices, PrimaryVertexShaderId, SecondaryFramebufferFragmentShaderId, FontFragmentShaderId, MachineFragmentShaderId, SecondaryFramebufferProgramId,
 		FontProgramId, MachineProgramId, VAOId, VBOId, IBOId, FontControlUBOId, SecondaryFramebufferTextureId, MenuFontTextureId, DisplayTextureId, SFBOId, std::move(compiled_shader_list),

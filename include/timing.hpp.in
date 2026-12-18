@@ -1,0 +1,11 @@
+#pragma once
+#include <cstdint>
+#include <chrono>
+
+namespace StarCHIP8
+{
+	inline constexpr uint16_t RefreshRate = @CHIP8_DISPLAY_TIMING@;
+	inline constexpr uint64_t RefreshTick = std::chrono::nanoseconds(1000000000).count() / RefreshRate;
+	inline constexpr uint64_t DelayTimerTick = RefreshTick;
+	inline constexpr uint64_t SoundTimerTick = RefreshTick;
+}

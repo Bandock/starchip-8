@@ -75,7 +75,7 @@ namespace StarCHIP8
 				uint8_t delay_timer;
 				uint8_t sound_timer;
 				std::array<uint8_t, DisplayResolution.width* DisplayResolution.height> display;
-				std::array<uint8_t, 0x10> key_status_1;
+				std::array<uint8_t, 0x10> key_status;
 				std::array<uint8_t, 0x10> key_status_2;
 				std::unique_ptr<ROMData> ROM;
 				bool run_;

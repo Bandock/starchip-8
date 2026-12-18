@@ -13,6 +13,7 @@
 #include "renderer_type.hpp"
 #include "renderer_support.hpp"
 #include "current_core.hpp"
+#include "machine.hpp"
 #include "gui.hpp"
 
 namespace StarCHIP8
@@ -93,7 +94,7 @@ namespace StarCHIP8
 		uint16_t major;
 		uint16_t minor;
 		uint16_t patch;
-	} const Version = { 0, 0, 1};
+	} const Version = { 0, 0, 3 };
 
 	class Application
 	{
@@ -661,6 +662,12 @@ namespace StarCHIP8
 			MachineCore& Machine = app.machine();
 			switch (scancode)
 			{
+				case SDL_SCANCODE_RETURN:
+				{
+					bool run = Machine.run();
+					Machine.run(run ? false : true);
+					break;
+				}
 				case SDL_SCANCODE_ESCAPE:
 				{
 					RendererVariant& CurrentRenderer = app.current_renderer();
@@ -689,82 +696,194 @@ namespace StarCHIP8
 				}
 				case SDL_SCANCODE_1:
 				{
-					Machine.key(0x1, true);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0x1, true);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0x1, true);
+					}
 					break;
 				}
 				case SDL_SCANCODE_2:
 				{
-					Machine.key(0x2, true);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0x2, true);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0x2, true);
+					}
 					break;
 				}
 				case SDL_SCANCODE_3:
 				{
-					Machine.key(0x3, true);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0x3, true);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0x3, true);
+					}
 					break;
 				}
 				case SDL_SCANCODE_4:
 				{
-					Machine.key(0xC, true);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0xC, true);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0xC, true);
+					}
 					break;
 				}
 				case SDL_SCANCODE_Q:
 				{
-					Machine.key(0x4, true);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0x4, true);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0x4, true);
+					}
 					break;
 				}
 				case SDL_SCANCODE_W:
 				{
-					Machine.key(0x5, true);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0x5, true);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0x5, true);
+					}
 					break;
 				}
 				case SDL_SCANCODE_E:
 				{
-					Machine.key(0x6, true);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0x6, true);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0x6, true);
+					}
 					break;
 				}
 				case SDL_SCANCODE_R:
 				{
-					Machine.key(0xD, true);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0xD, true);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0xD, true);
+					}
 					break;
 				}
 				case SDL_SCANCODE_A:
 				{
-					Machine.key(0x7, true);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0x7, true);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0x7, true);
+					}
 					break;
 				}
 				case SDL_SCANCODE_S:
 				{
-					Machine.key(0x8, true);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0x8, true);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0x8, true);
+					}
 					break;
 				}
 				case SDL_SCANCODE_D:
 				{
-					Machine.key(0x9, true);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0x9, true);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0x9, true);
+					}
 					break;
 				}
 				case SDL_SCANCODE_F:
 				{
-					Machine.key(0xE, true);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0xE, true);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0xE, true);
+					}
 					break;
 				}
 				case SDL_SCANCODE_Z:
 				{
-					Machine.key(0xA, true);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0xA, true);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0xA, true);
+					}
 					break;
 				}
 				case SDL_SCANCODE_X:
 				{
-					Machine.key(0x0, true);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0x0, true);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0x0, true);
+					}
 					break;
 				}
 				case SDL_SCANCODE_C:
 				{
-					Machine.key(0xB, true);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0xB, true);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0xB, true);
+					}
 					break;
 				}
 				case SDL_SCANCODE_V:
 				{
-					Machine.key(0xF, true);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0xF, true);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0xF, true);
+					}
 					break;
 				}
 			}
@@ -780,82 +899,194 @@ namespace StarCHIP8
 			{
 				case SDL_SCANCODE_1:
 				{
-					Machine.key(0x1, false);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0x1, false);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0x1, false);
+					}
 					break;
 				}
 				case SDL_SCANCODE_2:
 				{
-					Machine.key(0x2, false);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0x2, false);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0x2, false);
+					}
 					break;
 				}
 				case SDL_SCANCODE_3:
 				{
-					Machine.key(0x3, false);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0x3, false);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0x3, false);
+					}
 					break;
 				}
 				case SDL_SCANCODE_4:
 				{
-					Machine.key(0xC, false);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0xC, false);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0xC, false);
+					}
 					break;
 				}
 				case SDL_SCANCODE_Q:
 				{
-					Machine.key(0x4, false);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0x4, false);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0x4, false);
+					}
 					break;
 				}
 				case SDL_SCANCODE_W:
 				{
-					Machine.key(0x5, false);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0x5, false);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0x5, false);
+					}
 					break;
 				}
 				case SDL_SCANCODE_E:
 				{
-					Machine.key(0x6, false);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0x6, false);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0x6, false);
+					}
 					break;
 				}
 				case SDL_SCANCODE_R:
 				{
-					Machine.key(0xD, false);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0xD, false);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0xD, false);
+					}
 					break;
 				}
 				case SDL_SCANCODE_A:
 				{
-					Machine.key(0x7, false);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0x7, false);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0x7, false);
+					}
 					break;
 				}
 				case SDL_SCANCODE_S:
 				{
-					Machine.key(0x8, false);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0x8, false);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0x8, false);
+					}
 					break;
 				}
 				case SDL_SCANCODE_D:
 				{
-					Machine.key(0x9, false);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0x9, false);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0x9, false);
+					}
 					break;
 				}
 				case SDL_SCANCODE_F:
 				{
-					Machine.key(0xE, false);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0xE, false);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0xE, false);
+					}
 					break;
 				}
 				case SDL_SCANCODE_Z:
 				{
-					Machine.key(0xA, false);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0xA, false);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0xA, false);
+					}
 					break;
 				}
 				case SDL_SCANCODE_X:
 				{
-					Machine.key(0x0, false);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0x0, false);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0x0, false);
+					}
 					break;
 				}
 				case SDL_SCANCODE_C:
 				{
-					Machine.key(0xB, false);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0xB, false);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0xB, false);
+					}
 					break;
 				}
 				case SDL_SCANCODE_V:
 				{
-					Machine.key(0xF, false);
+					if constexpr (KeypadCount == 1)
+					{
+						set_key_status(Machine, 0xF, false);
+					}
+					else
+					{
+						set_key_status(Machine, 0x0, 0xF, false);
+					}
 					break;
 				}
 			}
