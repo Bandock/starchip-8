@@ -364,3 +364,4 @@ FodyWeavers.xsd
 /include/current_core.hpp
 /include/opengl_base.hpp
 /include/renderer_support.hpp
+/include/timing.hpp
