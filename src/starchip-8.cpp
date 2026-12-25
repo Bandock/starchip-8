@@ -7,20 +7,25 @@
 #include <string>
 #include <filesystem>
 
-StarCHIP8::Application::Application(GUI::Menu &&MainMenu, GUI::Menu &&LoadROMMenu, GUI::Menu &&MachineOptionsMenu, GUI::Menu &&EmulatorOptionsMenu) : MainWindow(nullptr), MainContext(nullptr), refresh_accumulator(0.0),
-current_operation_mode(OperationMode::Menu), current_menu_(MenuType::Main), exit_(false), MainMenu(MainMenu), LoadROMMenu(LoadROMMenu), MachineOptionsMenu(MachineOptionsMenu),
-EmulatorOptionsMenu(EmulatorOptionsMenu)
+StarCHIP8::Application::Application(SDLContext &&AppContext, GUI::Menu &&MainMenu, GUI::Menu &&LoadROMMenu, GUI::Menu &&MachineOptionsMenu, GUI::Menu &&EmulatorOptionsMenu) :
+AppContext(std::move(AppContext)), MainWindow(nullptr), MainContext(nullptr), refresh_accumulator(0.0), CurrentRendererType(RendererType::OpenGL_21), CurrentPlaybackDevice(0),
+current_operation_mode(OperationMode::Menu), current_menu_(MenuType::Main), main_volume_(0.5f), exit_(false), MainMenu(MainMenu), LoadROMMenu(LoadROMMenu),
+MachineOptionsMenu(MachineOptionsMenu), EmulatorOptionsMenu(EmulatorOptionsMenu)
 {
 }
 
 StarCHIP8::Application::Application(Application &&App)
 {
+	AppContext = std::move(App.AppContext);
 	MainWindow = std::move(App.MainWindow);
 	MainContext = std::move(App.MainContext);
 	CurrentRendererType = App.CurrentRendererType;
+	CurrentPlaybackDevice = App.CurrentPlaybackDevice;
 	current_operation_mode = App.current_operation_mode;
 	current_menu_ = App.current_menu_;
+	main_volume_ = App.main_volume_;
 	exit_ = App.exit_;
+	App.exit_ = false;
 	MainMenu = std::move(App.MainMenu);
 	LoadROMMenu = std::move(App.LoadROMMenu);
 	MachineOptionsMenu = std::move(App.MachineOptionsMenu);
@@ -29,7 +34,10 @@ StarCHIP8::Application::Application(Application &&App)
 
 StarCHIP8::Application::~Application()
 {
-	SDL_Quit();
+	if (CurrentPlaybackDevice)
+	{
+		SDL_CloseAudioDevice(CurrentPlaybackDevice);
+	}
 }
 
 std::expected<StarCHIP8::Application, StarCHIP8::ApplicationError> StarCHIP8::Application::StartApplication()
@@ -37,10 +45,18 @@ std::expected<StarCHIP8::Application, StarCHIP8::ApplicationError> StarCHIP8::Ap
 	constexpr GUI::ColorData main_menu_item_color = GUI::ColorData{ 0xA0, 0xA0, 0xA0 };
 	constexpr GUI::ColorData main_menu_item_select_color = GUI::ColorData{ 0xA0, 0x00, 0x00 };
 	constexpr GUI::ColorData main_menu_item_disabled_color = GUI::ColorData{ 0x40, 0x40, 0x40 };
+	/*
 	fmt::print("Initializing SDL...\n");
 	if (!SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO))
 	{
 		return std::unexpected(ApplicationError::SDLInitializationFailed);
+	}
+	*/
+	SDLContext AppContext;
+	ApplicationError AppError = AppContext.Init();
+	if (AppError != ApplicationError::NoError)
+	{
+		return std::unexpected(AppError);
 	}
 	std::string VersionStr;
 	fmt::format_to(std::back_inserter(VersionStr), "{}.{}.{}", Version.major, Version.minor, Version.patch);
@@ -61,7 +77,7 @@ std::expected<StarCHIP8::Application, StarCHIP8::ApplicationError> StarCHIP8::Ap
 			GUI::StaticElementData
 			{
 				GUI::StaticElementType::Text,
-				GUI::Text{ CoreName, 0, 260, GUI::ColorData{ 0xC0, 0xC0, 0x00 }, false }
+				GUI::Text{ CoreName, 0, 270, GUI::ColorData{ 0xC0, 0xC0, 0x00 }, false }
 			},
 			GUI::StaticElementData
 			{
@@ -241,7 +257,7 @@ std::expected<StarCHIP8::Application, StarCHIP8::ApplicationError> StarCHIP8::Ap
 			GUI::SelectableElementData
 			{
 				GUI::SelectableElementType::Value,
-				GUI::Value{ "Main Volume", 60, 60, main_menu_item_color, main_menu_item_select_color, GUI::ColorData{ 0xC0, 0xC0, 0xC0 }, 50, 0, 100, 1, -1, false, false }
+				GUI::Value{ "Main Volume", 60, 60, main_menu_item_color, main_menu_item_select_color, GUI::ColorData{ 0xC0, 0xC0, 0xC0 }, 50, 0, 100, 1, static_cast<int32_t>(EmulatorOptionsMenuChangedEvent::MainVolumeChanged), false, false }
 			},
 			GUI::SelectableElementData
 			{
@@ -256,7 +272,7 @@ std::expected<StarCHIP8::Application, StarCHIP8::ApplicationError> StarCHIP8::Ap
 		},
 		0, 0, -1, false
 	};
-	return Application(std::move(MainMenu), std::move(LoadROMMenu), std::move(MachineOptionsMenu), std::move(EmulatorOptionsMenu));
+	return Application(std::move(AppContext), std::move(MainMenu), std::move(LoadROMMenu), std::move(MachineOptionsMenu), std::move(EmulatorOptionsMenu));
 }
 
 int32_t StarCHIP8::Application::Run()
@@ -279,6 +295,7 @@ int32_t StarCHIP8::Application::Run()
 	}
 	if (!window_created)
 	{
+		exit_ = true;
 		return -1;
 	}
 	switch (CurrentRendererType)
@@ -294,6 +311,7 @@ int32_t StarCHIP8::Application::Run()
 				std::expected<OpenGL::OpenGL33::Renderer, OpenGL::OpenGL33::RendererError> RenderVal = OpenGL::OpenGL33::Renderer::CreateRenderer();
 				if (!RenderVal.has_value())
 				{
+					exit_ = true;
 					return -1;
 				}
 				CurrentRenderer = std::make_unique<OpenGL::OpenGL33::Renderer>(std::move(RenderVal.value()));
@@ -311,6 +329,27 @@ int32_t StarCHIP8::Application::Run()
 			}
 			break;
 		}
+	}
+	fmt::print("Opening Playback Audio Device...\n");
+	CurrentPlaybackDevice = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
+	if (!CurrentPlaybackDevice)
+	{
+		fmt::print("Unable to successfully open playback audio device.\n");
+	}
+	else
+	{
+		fmt::print("{} opened successfully.\n", SDL_GetAudioDeviceName(CurrentPlaybackDevice));
+		SDL_AudioSpec wanted_spec;
+		wanted_spec.format = SDL_AUDIO_F32;
+		wanted_spec.freq = 192000;
+		wanted_spec.channels = 2;
+		std::array<SDL_AudioStream*, VoiceCount> VoiceAudioStreamsBindList;
+		for (size_t i = 0; i < VoiceAudioStreams.size(); ++i)
+		{
+			VoiceAudioStreams[i] = AudioStream(SDL_CreateAudioStream(&wanted_spec, nullptr));
+			VoiceAudioStreamsBindList[i] = VoiceAudioStreams[i].get();
+		}
+		SDL_BindAudioStreams(CurrentPlaybackDevice, VoiceAudioStreamsBindList.data(), VoiceCount);
 	}
 	DrawCurrentMenu();
 	current_tp = std::chrono::high_resolution_clock::now();
@@ -378,7 +417,7 @@ int32_t StarCHIP8::Application::Run()
 		{
 			if (Machine.run())
 			{
-				machine_execution_tick(Machine, time_elapsed_count);
+				machine_execution_tick(Machine, VoiceAudioStreams, main_volume_, time_elapsed_count);
 			}
 		}
 		refresh_accumulator += time_elapsed_count;

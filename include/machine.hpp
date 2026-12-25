@@ -2,6 +2,7 @@
 
 #include "timing.hpp"
 #include "current_core.hpp"
+#include "audio.hpp"
 #include <chrono>
 #include <concepts>
 
@@ -63,13 +64,6 @@ namespace StarCHIP8
 	};
 
 	template <typename T>
-	concept HasDelayAccumulator = requires(T obj)
-	{
-		{ obj.delay_accumulator() } -> std::convertible_to<uint64_t>;
-		{ obj.delay_accumulator(0ull) };
-	};
-
-	template <typename T>
 	concept HasDelayTimer = requires(T obj)
 	{
 		{ obj.delay_timer() } -> std::convertible_to<uint8_t>;
@@ -80,20 +74,6 @@ namespace StarCHIP8
 	concept HasDraw = requires(T obj)
 	{
 		{ obj.draw_pixel(0ull, 0u) };
-	};
-
-	template <typename T>
-	concept HasSingleVoiceSoundAccumulator = requires(T obj)
-	{
-		{ obj.sound_accumulator() } -> std::convertible_to<uint64_t>;
-		{ obj.sound_accumulator(0ull) };
-	};
-
-	template <typename T>
-	concept HasMultiVoiceSoundAccumulator = requires(T obj)
-	{
-		{ obj.sound_accumulator(0u) } -> std::convertible_to<uint64_t>;
-		{ obj.sound_accumulator(0ull, 0u) };
 	};
 
 	template <typename T>
@@ -164,33 +144,21 @@ namespace StarCHIP8
 		{ obj.plane(0u) };
 		{ obj.plane() } -> std::convertible_to<uint8_t>;
 	};
-	
-	/*
-	template <typename CoreType> requires HasDelayAccumulator<CoreType> && HasDelayTimer<CoreType>
-	void delay_timer_tick(CoreType& Machine, uint64_t advance_time)
+
+	template <typename T, uint32_t sample_rate>
+	concept HasToneSoundGenerator = requires(T obj)
 	{
-		uint8_t delay_timer = Machine.delay_timer();
-		if (delay_timer > 0)
-		{
-			uint64_t delay_accumulator = Machine.delay_accumulator();
-			delay_accumulator += advance_time;
-			while (delay_accumulator >= DelayTimerTick)
-			{
-				delay_accumulator -= DelayTimerTick;
-				--delay_timer;
-				if (delay_timer == 0)
-				{
-					delay_accumulator = 0;
-				}
-			}
-			Machine.delay_accumulator(delay_accumulator);
-			Machine.delay_timer(delay_timer);
-		}
+		{ obj.sound_generator() } -> std::convertible_to<ToneGenerator<sample_rate> &>;
+	};
+
+	template <typename CoreType, uint32_t sample_rate> requires HasToneSoundGenerator<CoreType, sample_rate>
+	inline ToneGenerator<sample_rate>& get_sound_generator(CoreType& Machine)
+	{
+		return Machine.sound_generator();
 	}
-	*/
 
 	template <typename CoreType> requires HasDelayTimer<CoreType>
-	void delay_timer_tick(CoreType& Machine)
+	inline void delay_timer_tick(CoreType& Machine)
 	{
 		uint8_t delay_timer = Machine.delay_timer();
 		if (delay_timer > 0)
@@ -199,42 +167,33 @@ namespace StarCHIP8
 		}
 	}
 
-	/*
-	template <typename CoreType> requires HasSingleVoiceSoundAccumulator<CoreType> && HasSingleVoiceSoundTimer<CoreType>
-	void sound_timer_tick(CoreType& Machine, uint64_t advance_time)
-	{
-		uint8_t sound_timer = Machine.sound_timer();
-		if (sound_timer > 0)
-		{
-			uint64_t sound_accumulator = Machine.sound_accumulator();
-			sound_accumulator += advance_time;
-			while (sound_accumulator >= SoundTimerTick)
-			{
-				sound_accumulator -= SoundTimerTick;
-				--sound_timer;
-				if (sound_timer == 0)
-				{
-					sound_accumulator = 0;
-				}
-			}
-			Machine.sound_accumulator(sound_accumulator);
-			Machine.sound_timer(sound_timer);
-		}
-	}
-	*/
-
 	template <typename CoreType> requires HasSingleVoiceSoundTimer<CoreType>
-	void sound_timer_tick(CoreType& Machine)
+	inline void sound_timer_tick(CoreType& Machine, std::array<AudioStream, VoiceCount> &VoiceAudioStreams, float main_volume)
 	{
+		constexpr size_t frame_sample_count = GetSamplesFromTargetFPS(192000, RefreshRate);
 		uint8_t sound_timer = Machine.sound_timer();
 		if (sound_timer > 0)
 		{
 			Machine.sound_timer(sound_timer - 1);
 		}
+		for (size_t i = 0; i < VoiceAudioStreams.size(); ++i)
+		{
+			FloatStereoAudioFrame<frame_sample_count> CurrentFrame;
+			constexpr size_t buffer_max = CurrentFrame.size() * sizeof(FloatStereoAudioSample) * 2;
+			if constexpr (CoreSoundGeneratorModel == SoundGeneratorModel::Tone)
+			{
+				ToneGenerator<192000>& sound_generator = get_sound_generator<CoreType, 192000>(Machine);
+				generate_frame<ToneGenerator<192000>, FloatStereoAudioFrame<frame_sample_count>, SoundGeneratorModel::Tone>(sound_generator, CurrentFrame, 0, main_volume);
+			}
+			if (SDL_GetAudioStreamQueued(VoiceAudioStreams[i].get()) <= buffer_max)
+			{
+				SDL_PutAudioStreamData(VoiceAudioStreams[i].get(), CurrentFrame.data(), CurrentFrame.size() * sizeof(FloatStereoAudioSample));
+			}
+		}
 	}
 
 	template <typename CoreType> requires HasMultiVoiceSoundTimer<CoreType>
-	void sound_timer_tick(CoreType& Machine)
+	inline void sound_timer_tick(CoreType& Machine)
 	{
 	}
 
@@ -403,7 +362,7 @@ namespace StarCHIP8
 	template <typename CoreType> requires HasStackAccess<CoreType> && HasRAMAccess<CoreType> && HasRegisterAccess<CoreType> && HasAddressRegisterAccess<CoreType>
 	&& HasInstructionsPerSecondAccumulator<CoreType> && HasInstructionsPerSecond<CoreType> && HasInstructionsLeftInFrame<CoreType> && HasProgramCounter<CoreType>
 	&& HasDelayTimer<CoreType> && HasDraw<CoreType> && HasRun<CoreType> && HasInitializeVideo<CoreType> && HasRandom<CoreType> && HasDisplayInterrupt<CoreType> && HasRun<CoreType>
-	void machine_execution_tick(CoreType& Machine, uint64_t advance_time)
+	void machine_execution_tick(CoreType& Machine, std::array<AudioStream, VoiceCount>& VoiceAudioStreams, float main_volume, uint64_t advance_time)
 	{
 		uint64_t ips_accumulator = Machine.ips_accumulator();
 		ips_accumulator += advance_time;
@@ -916,13 +875,30 @@ namespace StarCHIP8
 							}
 							case 0x18:
 							{
+								uint8_t timer = Machine.read_from_register(x);
 								if constexpr (VoiceCount < 2)
 								{
-									set_sound_timer(Machine, Machine.read_from_register(x));
+									set_sound_timer(Machine, Machine.read_from_register(timer));
 								}
 								else
 								{
-									set_sound_timer(Machine, 0, Machine.read_from_register(x));
+									set_sound_timer(Machine, 0, Machine.read_from_register(timer));
+								}
+								constexpr size_t frame_sample_count = GetSamplesFromTargetFPS(192000, RefreshRate);
+								FloatStereoAudioFrame<frame_sample_count> CurrentFrame;
+								constexpr size_t buffer_max = CurrentFrame.size() * sizeof(FloatStereoAudioSample) * 2;
+								size_t samples = (frame_sample_count / (Machine.instructions_per_second() / RefreshRate)) * instructions_left_in_frame;
+								if constexpr (CoreSoundGeneratorModel == SoundGeneratorModel::Tone)
+								{
+									ToneGenerator<192000>& sound_generator = get_sound_generator<CoreType, 192000>(Machine);
+									sound_generator.adsr_state(ADSR_State::Attack);
+									sound_generator.attack(CurrentFrame.size());
+									sound_generator.release_ticks(timer);
+									generate_frame<ToneGenerator<192000>, FloatStereoAudioFrame<frame_sample_count>, SoundGeneratorModel::Tone>(sound_generator, CurrentFrame, samples, main_volume);
+								}
+								if (SDL_GetAudioStreamQueued(VoiceAudioStreams[0].get()) <= buffer_max)
+								{
+									SDL_PutAudioStreamData(VoiceAudioStreams[0].get(), CurrentFrame.data(), samples * sizeof(FloatStereoAudioSample));
 								}
 								break;
 							}
@@ -1021,7 +997,7 @@ namespace StarCHIP8
 						display_interrupt = true;
 					}
 					delay_timer_tick(Machine);
-					sound_timer_tick(Machine);
+					sound_timer_tick(Machine, VoiceAudioStreams, main_volume);
 				}
 			}
 			Machine.instructions_left_in_frame(instructions_left_in_frame);

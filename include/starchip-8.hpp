@@ -41,7 +41,7 @@ namespace StarCHIP8
 
 	enum class ApplicationError
 	{
-		SDLInitializationFailed
+		NoError, SDLInitializationFailed, SDLAlreadyInitialized
 	};
 	
 	enum class OperationMode
@@ -94,7 +94,65 @@ namespace StarCHIP8
 		uint16_t major;
 		uint16_t minor;
 		uint16_t patch;
-	} const Version = { 0, 0, 3 };
+	} const Version = { 0, 1, 0 };
+
+	struct SDLContext
+	{
+		private:
+			inline static bool init = false;
+			bool owner = false;
+
+		public:
+			SDLContext() = default;
+			SDLContext(const SDLContext&) = delete;
+
+			SDLContext(SDLContext&& SrcContext) noexcept : owner(std::exchange(SrcContext.owner, false))
+			{
+			}
+
+			~SDLContext()
+			{
+				if (owner && init)
+				{
+					init = false;
+					SDL_Quit();
+					fmt::print("SDL Context destroyed.\n");
+				}
+			}
+
+			SDLContext& operator=(const SDLContext& SrcContext) = delete;
+
+			SDLContext& operator=(SDLContext &&SrcContext) noexcept
+			{
+				if (this != &SrcContext)
+				{
+					owner = std::exchange(SrcContext.owner, false);
+				}
+				return *this;
+			}
+
+			inline ApplicationError Init()
+			{
+				if (!init)
+				{
+					fmt::print("Initializing SDL...\n");
+					if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO))
+					{
+						return ApplicationError::SDLInitializationFailed;
+					}
+					else
+					{
+						init = true;
+						owner = true;
+						return ApplicationError::NoError;
+					}
+				}
+				else
+				{
+					return ApplicationError::SDLAlreadyInitialized;
+				}
+			}
+	};
 
 	class Application
 	{
@@ -191,6 +249,16 @@ namespace StarCHIP8
 				return current_menu_;
 			}
 
+			inline void main_volume(float volume)
+			{
+				main_volume_ = volume;
+			}
+
+			inline float main_volume() const
+			{
+				return main_volume_;
+			}
+
 			inline void exit()
 			{
 				exit_ = true;
@@ -216,17 +284,21 @@ namespace StarCHIP8
 				return EmulatorOptionsMenu;
 			}
 		private:
-			Application(GUI::Menu &&MainMenu, GUI::Menu &&LoadROMMenu, GUI::Menu &&MachineOptionsMenu, GUI::Menu &&EmulatorOptionsMenu);
+			Application(SDLContext &&AppContext, GUI::Menu &&MainMenu, GUI::Menu &&LoadROMMenu, GUI::Menu &&MachineOptionsMenu, GUI::Menu &&EmulatorOptionsMenu);
 
+			SDLContext AppContext;
 			std::chrono::high_resolution_clock::time_point current_tp;
 			uint64_t refresh_accumulator;
 			Window MainWindow;
 			GLContext MainContext;
 			RendererType CurrentRendererType;
 			RendererVariant CurrentRenderer;
+			SDL_AudioDeviceID CurrentPlaybackDevice;
+			std::array<AudioStream, VoiceCount> VoiceAudioStreams;
 			MachineCore Machine;
 			OperationMode current_operation_mode;
 			MenuType current_menu_;
+			float main_volume_;
 			bool exit_;
 
 			GUI::Menu MainMenu, LoadROMMenu, MachineOptionsMenu, EmulatorOptionsMenu;
@@ -373,6 +445,12 @@ namespace StarCHIP8
 									CommitChanges.disabled = false;
 									break;
 								}
+								case EmulatorOptionsMenuChangedEvent::MainVolumeChanged:
+								{
+									GUI::Value& MainVolume = std::get<GUI::Value>(EmulatorOptions.selectable_element_list[1].element);
+									app.main_volume(static_cast<float>(MainVolume.value) / 100.0f);
+									break;
+								}
 							}
 							break;
 						}
@@ -430,6 +508,13 @@ namespace StarCHIP8
 								{
 									GUI::Button& CommitChanges = std::get<GUI::Button>(EmulatorOptions.selectable_element_list[2].element);
 									CommitChanges.disabled = false;
+									break;
+								}
+
+								case EmulatorOptionsMenuChangedEvent::MainVolumeChanged:
+								{
+									GUI::Value& MainVolume = std::get<GUI::Value>(EmulatorOptions.selectable_element_list[1].element);
+									app.main_volume(static_cast<float>(MainVolume.value) / 100.0f);
 									break;
 								}
 							}

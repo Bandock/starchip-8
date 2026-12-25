@@ -2,6 +2,7 @@
 #include <string>
 #include <chrono>
 #include <array>
+#include "audio.hpp"
 #include "core_base.hpp"
 #include "cores/@CHIP8_CORE_INCLUDE@"
 #include "chip8_fonts/@CHIP8_FONT_INCLUDE@"
@@ -18,6 +19,7 @@ namespace StarCHIP8
 	inline constexpr Resolution DisplayResolution = StarCHIP8::@CHIP8_CORE_NAMESPACE@::DisplayResolution;
 	inline constexpr uint8_t KeypadCount = StarCHIP8::@CHIP8_CORE_NAMESPACE@::KeypadCount;
 	inline constexpr uint8_t VoiceCount = StarCHIP8::@CHIP8_CORE_NAMESPACE@::VoiceCount;
+	inline constexpr SoundGeneratorModel CoreSoundGeneratorModel = StarCHIP8::@CHIP8_CORE_NAMESPACE@::CoreSoundGeneratorModel;
 	inline constexpr std::array<uint16_t, 16> LoResFontAddressTable = StarCHIP8::@CHIP8_CORE_NAMESPACE@::LoResFontAddressTable;
 	inline constexpr size_t MaximumROMSize = StarCHIP8::@CHIP8_CORE_NAMESPACE@::MaximumROMSize;
 

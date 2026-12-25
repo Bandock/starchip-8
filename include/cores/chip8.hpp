@@ -2,6 +2,7 @@
 #include "timing.hpp"
 #include "core_base.hpp"
 #include "chip8_fonts.hpp"
+#include "audio.hpp"
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -22,6 +23,7 @@ namespace StarCHIP8
 		inline constexpr Resolution DisplayResolution = { 64, 32 };
 		inline constexpr uint8_t KeypadCount = 1;
 		inline constexpr uint8_t VoiceCount = 1;
+		inline constexpr SoundGeneratorModel CoreSoundGeneratorModel = SoundGeneratorModel::Tone;
 		inline constexpr std::array<uint16_t, 16> LoResFontAddressTable = Fonts::CreateFontAddressTable<16, false>(0x000);
 
 		inline constexpr uint16_t first_lores_font_address = LoResFontAddressTable[0];
@@ -35,10 +37,9 @@ namespace StarCHIP8
 		class Core
 		{
 			public:
-				Core() : ips_accumulator_(0), delay_accumulator_(0), sound_accumulator(0), instructions_per_second_(RefreshRate * 10),
-				instructions_left_in_frame_(instructions_per_second_ / RefreshRate), PC(0x200), I(0x0000), SP(0x0000), delay_timer_(0),
-				sound_timer_(0), key_pressed_(0), ROM_(nullptr), run_(false), rom_loaded_(false), display_interrupt_(false), wait_for_key_release_(false),
-				rng_engine(std::chrono::system_clock::now().time_since_epoch().count()), distrib(0, 255)
+				Core() : ips_accumulator_(0), instructions_per_second_(RefreshRate * 10), instructions_left_in_frame_(instructions_per_second_ / RefreshRate),
+				PC(0x200), I(0x0000), SP(0x0000), delay_timer_(0), sound_timer_(0), key_pressed_(0), ROM_(nullptr), run_(false), rom_loaded_(false), display_interrupt_(false),
+				wait_for_key_release_(false), rng_engine(std::chrono::system_clock::now().time_since_epoch().count()), distrib(0, 255)
 				{
 					std::fill(RAM.begin(), RAM.end(), 0);
 					memcpy(&RAM[first_lores_font_address], LoResFonts.data(), LoResFonts.size() * 5);
@@ -46,6 +47,7 @@ namespace StarCHIP8
 					std::fill(V.begin(), V.end(), 0);
 					std::fill(display_.begin(), display_.end(), 0);
 					std::fill(key_status.begin(), key_status.end(), 0);
+					sound_generator_.sustain_level(0.3f);
 				}
 
 				~Core()
@@ -56,8 +58,6 @@ namespace StarCHIP8
 				inline void Reset()
 				{
 					ips_accumulator_ = 0;
-					delay_accumulator_ = 0;
-					sound_accumulator = 0;
 					instructions_left_in_frame_ = instructions_per_second_ / RefreshRate;
 					PC = 0x200;
 					I = 0x0000;
@@ -168,16 +168,6 @@ namespace StarCHIP8
 				inline uint64_t ips_accumulator() const
 				{
 					return ips_accumulator_;
-				}
-
-				inline void delay_accumulator(uint64_t value)
-				{
-					delay_accumulator_ = value;
-				}
-
-				inline uint64_t delay_accumulator() const
-				{
-					return delay_accumulator_;
 				}
 
 				inline void delay_timer(uint8_t timer)
@@ -313,10 +303,13 @@ namespace StarCHIP8
 				{
 					return palette_;
 				}
+
+				inline constexpr ToneGenerator<192000> &sound_generator()
+				{
+					return sound_generator_;
+				}
 			private:
 				uint64_t ips_accumulator_;
-				uint64_t delay_accumulator_;
-				uint64_t sound_accumulator;
 				uint32_t instructions_per_second_;
 				uint32_t instructions_left_in_frame_;
 				uint16_t PC;
@@ -337,6 +330,7 @@ namespace StarCHIP8
 					ColorData<uint8_t> { 0, 0, 0, 255 },
 					ColorData<uint8_t> { 255, 255, 255, 255 }
 				};
+				ToneGenerator<192000> sound_generator_;
 				bool run_;
 				bool rom_loaded_;
 				bool display_interrupt_;
