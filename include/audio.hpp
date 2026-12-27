@@ -235,7 +235,7 @@ namespace StarCHIP8
 
 			constexpr inline void decay(uint8_t samples_per_tick)
 			{
-				decay_rate_ = decay_ticks_ ? ((1.0f / static_cast<float>(decay_ticks_) / static_cast<float>(samples_per_tick)) * (1.0f - sustain_level_)) : 0.0f;
+				decay_rate_ = decay_ticks_ ? ((1.0f / static_cast<float>(decay_ticks_) / static_cast<float>(samples_per_tick)) * std::clamp(current_volume_ - sustain_level_, sustain_level_, 1.0f)) : 0.0f;
 			}
 
 			constexpr inline float decay_rate() const

@@ -91,6 +91,27 @@ namespace StarCHIP8
 	};
 
 	template <typename T>
+	concept HasSingleVoiceAttackTimer = requires(T obj)
+	{
+		{ obj.attack_timer() } -> std::convertible_to<uint8_t>;
+		{ obj.attack_timer(0u) };
+	};
+
+	template <typename T>
+	concept HasSingleVoiceDecayTimer = requires(T obj)
+	{
+		{ obj.decay_timer() } -> std::convertible_to<uint8_t>;
+		{ obj.decay_timer(0u) };
+	};
+
+	template <typename T>
+	concept HasSingleVoiceSustainLevel = requires(T obj)
+	{
+		{ obj.sustain_level() } -> std::convertible_to<uint8_t>;
+		{ obj.sustain_level(0u) };
+	};
+
+	template <typename T>
 	concept HasRun = requires(T obj)
 	{
 		{ obj.run() } -> std::convertible_to<bool>;
@@ -157,6 +178,35 @@ namespace StarCHIP8
 		return Machine.sound_generator();
 	}
 
+	template <typename CoreType> requires HasSustain<CoreType>
+	inline void set_sustain(CoreType& Machine, bool sustain)
+	{
+		Machine.sustain(sustain);
+		if constexpr (CoreSoundGeneratorModel == SoundGeneratorModel::Tone)
+		{
+			ToneGenerator<192000>& sound_generator = get_sound_generator<CoreType, 192000>(Machine);
+			sound_generator.sustain(sustain);
+		}
+	}
+
+	template <typename CoreType>
+	inline void set_sustain(CoreType& Machine, bool sustain)
+	{
+		return false;
+	}
+
+	template <typename CoreType> requires HasSustain<CoreType>
+	inline bool get_sustain(const CoreType& Machine)
+	{
+		return Machine.sustain();
+	}
+
+	template <typename CoreType>
+	inline bool get_sustain(const CoreType& Machine)
+	{
+		return false;
+	}
+
 	template <typename CoreType> requires HasDelayTimer<CoreType>
 	inline void delay_timer_tick(CoreType& Machine)
 	{
@@ -172,9 +222,19 @@ namespace StarCHIP8
 	{
 		constexpr size_t frame_sample_count = GetSamplesFromTargetFPS(192000, RefreshRate);
 		uint8_t sound_timer = Machine.sound_timer();
-		if (sound_timer > 0)
+		if constexpr (!MachineCoreFeature.ADSR_Support)
 		{
-			Machine.sound_timer(sound_timer - 1);
+			if (sound_timer > 0)
+			{
+				Machine.sound_timer(sound_timer - 1);
+			}
+		}
+		else
+		{
+			if (sound_timer > 0 && !get_sustain(Machine))
+			{
+				Machine.sound_timer(sound_timer - 1);
+			}
 		}
 		for (size_t i = 0; i < VoiceAudioStreams.size(); ++i)
 		{
@@ -353,6 +413,36 @@ namespace StarCHIP8
 		Machine.sound_timer(voice, value);
 	}
 
+	template <typename CoreType> requires HasSingleVoiceAttackTimer<CoreType>
+	inline void set_attack_timer(CoreType& Machine, uint8_t value)
+	{
+		Machine.attack_timer(value);
+	}
+
+	template <typename CoreType> requires HasSingleVoiceAttackTimer<CoreType>
+	inline uint8_t get_attack_timer(CoreType& Machine)
+	{
+		return Machine.attack_timer();
+	}
+
+	template <typename CoreType> requires HasSingleVoiceDecayTimer<CoreType>
+	inline void set_decay_timer(CoreType& Machine, uint8_t value)
+	{
+		Machine.decay_timer(value);
+	}
+
+	template <typename CoreType> requires HasSingleVoiceDecayTimer<CoreType>
+	inline uint8_t get_decay_timer(CoreType& Machine)
+	{
+		return Machine.decay_timer();
+	}
+
+	template <typename CoreType> requires HasSingleVoiceSustainLevel<CoreType>
+	inline void set_sustain_level(CoreType& Machine, uint8_t value)
+	{
+		Machine.sustain_level(value);
+	}
+
 	template <typename CoreType> requires HasPlane<CoreType>
 	inline void set_plane(CoreType& Machine, uint8_t plane)
 	{
@@ -401,6 +491,30 @@ namespace StarCHIP8
 							case 0xEE:
 							{
 								PC = Machine.pop_value_from_stack();
+								break;
+							}
+							case 0xF0:
+							{
+								if constexpr (MachineCoreFeature.ADSR_Support)
+								{
+									set_sustain(Machine, false);
+								}
+								else
+								{
+									Machine.run(false);
+								}
+								break;
+							}
+							case 0xF1:
+							{
+								if constexpr (MachineCoreFeature.ADSR_Support)
+								{
+									set_sustain(Machine, true);
+								}
+								else
+								{
+									Machine.run(false);
+								}
 								break;
 							}
 							default:
@@ -899,6 +1013,99 @@ namespace StarCHIP8
 								if (SDL_GetAudioStreamQueued(VoiceAudioStreams[0].get()) <= buffer_max)
 								{
 									SDL_PutAudioStreamData(VoiceAudioStreams[0].get(), CurrentFrame.data(), samples * sizeof(FloatStereoAudioSample));
+								}
+								break;
+							}
+							case 0x19:
+							{
+								if constexpr (MachineCoreFeature.ADSR_Support)
+								{
+									uint8_t timer = Machine.read_from_register(x);
+									if constexpr (VoiceCount < 2)
+									{
+										set_attack_timer(Machine, timer);
+									}
+									constexpr size_t frame_sample_count = GetSamplesFromTargetFPS(192000, RefreshRate);
+									if constexpr (CoreSoundGeneratorModel == SoundGeneratorModel::Tone)
+									{
+										ToneGenerator<192000>& sound_generator = get_sound_generator<CoreType, 192000>(Machine);
+										sound_generator.attack_ticks(timer);
+										sound_generator.attack(frame_sample_count);
+									}
+								}
+								else
+								{
+									Machine.run(false);
+								}
+								break;
+							}
+							case 0x1A:
+							{
+								if constexpr (MachineCoreFeature.ADSR_Support)
+								{
+									uint8_t timer = Machine.read_from_register(x);
+									if constexpr (VoiceCount < 2)
+									{
+										set_decay_timer(Machine, timer);
+									}
+									constexpr size_t frame_sample_count = GetSamplesFromTargetFPS(192000, RefreshRate);
+									if constexpr (CoreSoundGeneratorModel == SoundGeneratorModel::Tone)
+									{
+										ToneGenerator<192000>& sound_generator = get_sound_generator<CoreType, 192000>(Machine);
+										sound_generator.decay_ticks(timer);
+										sound_generator.decay(frame_sample_count);
+									}
+								}
+								else
+								{
+									Machine.run(false);
+								}
+								break;
+							}
+							case 0x1B:
+							{
+								if constexpr (MachineCoreFeature.ADSR_Support)
+								{
+									uint8_t sustain_level = Machine.read_from_register(x);
+									if constexpr (VoiceCount < 2)
+									{
+										set_sustain_level(Machine, sustain_level);
+									}
+									constexpr size_t frame_sample_count = GetSamplesFromTargetFPS(192000, RefreshRate);
+									if constexpr (CoreSoundGeneratorModel == SoundGeneratorModel::Tone)
+									{
+										ToneGenerator<192000>& sound_generator = get_sound_generator<CoreType, 192000>(Machine);
+										sound_generator.sustain_level(static_cast<float>(sustain_level) / 255.0f);
+										switch (sound_generator.adsr_state())
+										{
+											case ADSR_State::Attack:
+											{
+												uint8_t attack_timer = 0;
+												if constexpr (VoiceCount < 2)
+												{
+													attack_timer = get_attack_timer(Machine);
+												}
+												sound_generator.attack_ticks(attack_timer);
+												sound_generator.attack(frame_sample_count);
+												break;
+											}
+											case ADSR_State::Decay:
+											{
+												uint8_t decay_timer = 0;
+												if constexpr (VoiceCount < 2)
+												{
+													decay_timer = get_decay_timer(Machine);
+												}
+												sound_generator.decay_ticks(decay_timer);
+												sound_generator.decay(frame_sample_count);
+												break;
+											}
+										}
+									}
+								}
+								else
+								{
+									Machine.run(false);
 								}
 								break;
 							}

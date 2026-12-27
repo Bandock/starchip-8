@@ -94,7 +94,7 @@ namespace StarCHIP8
 		uint16_t major;
 		uint16_t minor;
 		uint16_t patch;
-	} const Version = { 0, 1, 0 };
+	} const Version = { 0, 2, 0 };
 
 	struct SDLContext
 	{

@@ -203,7 +203,7 @@ std::expected<StarCHIP8::Application, StarCHIP8::ApplicationError> StarCHIP8::Ap
 			GUI::SelectableElementData
 			{
 				GUI::SelectableElementType::Value,
-				GUI::Value{ "Instructions Per Second ", 0, 50, main_menu_item_color,  main_menu_item_select_color, GUI::ColorData{ 0xC0, 0xC0, 0xC0 }, RefreshRate * 10, RefreshRate, RefreshRate * 5000000, RefreshRate, -1, true, false}
+				GUI::Value{ "Instructions Per Second ", 0, 50, main_menu_item_color,  main_menu_item_select_color, GUI::ColorData{ 0xC0, 0xC0, 0xC0 }, RefreshRate * 10, RefreshRate, RefreshRate * 5000000, RefreshRate, static_cast<int16_t>(MachineOptionsMenuChangedEvent::IPSChanged), true, false}
 			},
 			GUI::SelectableElementData
 			{

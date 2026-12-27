@@ -37,6 +37,7 @@ namespace StarCHIP8
 	constexpr struct
 	{
 		bool Plane_Support = @CHIP8_FEATURE_PLANE_SUPPORT@;
+		bool ADSR_Support = @CHIP8_FEATURE_ADSR_SUPPORT@;
 	} MachineCoreFeature;
 
 	using ROMData = StarCHIP8::@CHIP8_CORE_NAMESPACE@::ROMData;
