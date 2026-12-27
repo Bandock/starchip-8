@@ -35,9 +35,9 @@ Current Key Bindings for Keypad 1:
 
 ## Current Core Support
 - CHIP-8
+- CHIP-8 ADSR
 
 ## Future Core Support
-- CHIP-8 ADSR
 - CHIP-8X
 - SuperCHIP V1.1
 - XO-CHIP
