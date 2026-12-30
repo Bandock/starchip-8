@@ -207,6 +207,42 @@ namespace StarCHIP8
 		return false;
 	}
 
+	template <typename CoreType> requires HasSingleVoiceSoundTimer<CoreType>
+	inline void set_sound_timer(CoreType& Machine, uint8_t value)
+	{
+		Machine.sound_timer(value);
+	}
+
+	template <typename CoreType> requires HasMultiVoiceSoundTimer<CoreType>
+	inline void set_sound_timer(CoreType& Machine, uint8_t voice, uint8_t value)
+	{
+		Machine.sound_timer(voice, value);
+	}
+
+	template <typename CoreType> requires HasSingleVoiceAttackTimer<CoreType>
+	inline void set_attack_timer(CoreType& Machine, uint8_t value)
+	{
+		Machine.attack_timer(value);
+	}
+
+	template <typename CoreType> requires HasSingleVoiceAttackTimer<CoreType>
+	inline uint8_t get_attack_timer(CoreType& Machine)
+	{
+		return Machine.attack_timer();
+	}
+
+	template <typename CoreType> requires HasSingleVoiceDecayTimer<CoreType>
+	inline void set_decay_timer(CoreType& Machine, uint8_t value)
+	{
+		Machine.decay_timer(value);
+	}
+
+	template <typename CoreType> requires HasSingleVoiceDecayTimer<CoreType>
+	inline uint8_t get_decay_timer(CoreType& Machine)
+	{
+		return Machine.decay_timer();
+	}
+
 	template <typename CoreType> requires HasDelayTimer<CoreType>
 	inline void delay_timer_tick(CoreType& Machine)
 	{
@@ -221,33 +257,73 @@ namespace StarCHIP8
 	inline void sound_timer_tick(CoreType& Machine, std::array<AudioStream, VoiceCount> &VoiceAudioStreams, float main_volume)
 	{
 		constexpr size_t frame_sample_count = GetSamplesFromTargetFPS(192000, RefreshRate);
-		uint8_t sound_timer = Machine.sound_timer();
 		if constexpr (!MachineCoreFeature.ADSR_Support)
 		{
+			uint8_t sound_timer = Machine.sound_timer();
 			if (sound_timer > 0)
 			{
 				Machine.sound_timer(sound_timer - 1);
 			}
+			for (size_t i = 0; i < VoiceAudioStreams.size(); ++i)
+			{
+				FloatStereoAudioFrame<frame_sample_count> CurrentFrame;
+				constexpr size_t buffer_max = CurrentFrame.size() * sizeof(FloatStereoAudioSample) * 2;
+				if constexpr (CoreSoundGeneratorModel == SoundGeneratorModel::Tone)
+				{
+					ToneGenerator<192000>& sound_generator = get_sound_generator<CoreType, 192000>(Machine);
+					generate_frame<ToneGenerator<192000>, FloatStereoAudioFrame<frame_sample_count>, SoundGeneratorModel::Tone>(sound_generator, CurrentFrame, 0, main_volume);
+				}
+				if (SDL_GetAudioStreamQueued(VoiceAudioStreams[i].get()) <= buffer_max)
+				{
+					SDL_PutAudioStreamData(VoiceAudioStreams[i].get(), CurrentFrame.data(), CurrentFrame.size() * sizeof(FloatStereoAudioSample));
+				}
+			}
 		}
 		else
 		{
-			if (sound_timer > 0 && !get_sustain(Machine))
-			{
-				Machine.sound_timer(sound_timer - 1);
-			}
-		}
-		for (size_t i = 0; i < VoiceAudioStreams.size(); ++i)
-		{
-			FloatStereoAudioFrame<frame_sample_count> CurrentFrame;
-			constexpr size_t buffer_max = CurrentFrame.size() * sizeof(FloatStereoAudioSample) * 2;
 			if constexpr (CoreSoundGeneratorModel == SoundGeneratorModel::Tone)
 			{
 				ToneGenerator<192000>& sound_generator = get_sound_generator<CoreType, 192000>(Machine);
-				generate_frame<ToneGenerator<192000>, FloatStereoAudioFrame<frame_sample_count>, SoundGeneratorModel::Tone>(sound_generator, CurrentFrame, 0, main_volume);
-			}
-			if (SDL_GetAudioStreamQueued(VoiceAudioStreams[i].get()) <= buffer_max)
-			{
-				SDL_PutAudioStreamData(VoiceAudioStreams[i].get(), CurrentFrame.data(), CurrentFrame.size() * sizeof(FloatStereoAudioSample));
+				switch (sound_generator.adsr_state())
+				{
+					case ADSR_State::Attack:
+					{
+						uint8_t attack_timer = get_attack_timer(Machine);
+						if (attack_timer > 0)
+						{
+							set_attack_timer(Machine, attack_timer - 1);
+						}
+						break;
+					}
+					case ADSR_State::Decay:
+					{
+						uint8_t decay_timer = get_decay_timer(Machine);
+						if (decay_timer > 0)
+						{
+							set_decay_timer(Machine, decay_timer - 1);
+						}
+						break;
+					}
+					case ADSR_State::Release:
+					{
+						uint8_t sound_timer = Machine.sound_timer();
+						if (sound_timer > 0 && !get_sustain(Machine))
+						{
+							Machine.sound_timer(sound_timer - 1);
+						}
+						break;
+					}
+				}
+				for (size_t i = 0; i < VoiceAudioStreams.size(); ++i)
+				{
+					FloatStereoAudioFrame<frame_sample_count> CurrentFrame;
+					constexpr size_t buffer_max = CurrentFrame.size() * sizeof(FloatStereoAudioSample) * 2;
+					generate_frame<ToneGenerator<192000>, FloatStereoAudioFrame<frame_sample_count>, SoundGeneratorModel::Tone>(sound_generator, CurrentFrame, 0, main_volume);
+					if (SDL_GetAudioStreamQueued(VoiceAudioStreams[i].get()) <= buffer_max)
+					{
+						SDL_PutAudioStreamData(VoiceAudioStreams[i].get(), CurrentFrame.data(), CurrentFrame.size() * sizeof(FloatStereoAudioSample));
+					}
+				}
 			}
 		}
 	}
@@ -260,7 +336,17 @@ namespace StarCHIP8
 	template <typename CoreType> requires HasOneKeypad<CoreType>
 	inline void set_key_status(CoreType& Machine, uint8_t key, bool pressed)
 	{
-		Machine.key(key, pressed);
+		if constexpr (!MachineCoreModifier.VIP_Key_Handling)
+		{
+			Machine.key(key, pressed);
+		}
+		else
+		{
+			for (uint8_t i = 0x0; i <= 0xF; ++i)
+			{
+				Machine.key(i, i != key ? false : pressed);
+			}
+		}
 	}
 
 	template <typename CoreType>
@@ -399,42 +485,6 @@ namespace StarCHIP8
 	inline bool get_wait_for_key_release(const CoreType& Machine, uint8_t keypad)
 	{
 		return false;
-	}
-
-	template <typename CoreType> requires HasSingleVoiceSoundTimer<CoreType>
-	inline void set_sound_timer(CoreType& Machine, uint8_t value)
-	{
-		Machine.sound_timer(value);
-	}
-
-	template <typename CoreType> requires HasMultiVoiceSoundTimer<CoreType>
-	inline void set_sound_timer(CoreType& Machine, uint8_t voice, uint8_t value)
-	{
-		Machine.sound_timer(voice, value);
-	}
-
-	template <typename CoreType> requires HasSingleVoiceAttackTimer<CoreType>
-	inline void set_attack_timer(CoreType& Machine, uint8_t value)
-	{
-		Machine.attack_timer(value);
-	}
-
-	template <typename CoreType> requires HasSingleVoiceAttackTimer<CoreType>
-	inline uint8_t get_attack_timer(CoreType& Machine)
-	{
-		return Machine.attack_timer();
-	}
-
-	template <typename CoreType> requires HasSingleVoiceDecayTimer<CoreType>
-	inline void set_decay_timer(CoreType& Machine, uint8_t value)
-	{
-		Machine.decay_timer(value);
-	}
-
-	template <typename CoreType> requires HasSingleVoiceDecayTimer<CoreType>
-	inline uint8_t get_decay_timer(CoreType& Machine)
-	{
-		return Machine.decay_timer();
 	}
 
 	template <typename CoreType> requires HasSingleVoiceSustainLevel<CoreType>
@@ -992,11 +1042,11 @@ namespace StarCHIP8
 								uint8_t timer = Machine.read_from_register(x);
 								if constexpr (VoiceCount < 2)
 								{
-									set_sound_timer(Machine, Machine.read_from_register(timer));
+									set_sound_timer(Machine, timer);
 								}
 								else
 								{
-									set_sound_timer(Machine, 0, Machine.read_from_register(timer));
+									set_sound_timer(Machine, 0, timer);
 								}
 								constexpr size_t frame_sample_count = GetSamplesFromTargetFPS(192000, RefreshRate);
 								FloatStereoAudioFrame<frame_sample_count> CurrentFrame;

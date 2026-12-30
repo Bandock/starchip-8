@@ -158,6 +158,22 @@ namespace StarCHIP8
 			
 			~ToneGenerator() = default;
 
+			inline void Reset()
+			{
+				current_volume_ = 0.0f;
+				sustain_level_ = 1.0f;
+				phase_ = 0.0f;
+				attack_rate_ = 0.0f;
+				decay_rate_ = 0.0f;
+				release_rate_ = 0.0f;
+				current_adsr_state_ = ADSR_State::Off;
+				sustain_ = false;
+				attack_ticks_ = 0u;
+				decay_ticks_ = 0u;
+				release_ticks_ = 0u;
+				channel_ = 0x03;
+			}
+
 			consteval inline uint32_t sample_rate() const
 			{
 				return sample_rate_;

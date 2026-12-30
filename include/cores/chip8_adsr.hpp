@@ -57,6 +57,7 @@ namespace StarCHIP8
 					attack_timer_ = 0;
 					decay_timer_ = 0;
 					sustain_level_ = 255;
+					sound_generator_.Reset();
 					std::fill(RAM.begin(), RAM.end(), 0);
 					memcpy(&RAM[first_lores_font_address], LoResFonts.data(), LoResFonts.size() * 5);
 					if (ROM_ != nullptr)

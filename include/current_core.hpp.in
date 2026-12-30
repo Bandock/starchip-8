@@ -32,6 +32,7 @@ namespace StarCHIP8
 		bool CHIP48_LoadStore = @CHIP8_MODIFIER_CHIP48_LOADSTORE@;
 		bool VIP_Display_Interrupt = @CHIP8_MODIFIER_VIP_DISPLAY_INTERRUPT@;
 		bool VIP_Clipping = @CHIP8_MODIFIER_VIP_CLIPPING@;
+		bool VIP_Key_Handling = @CHIP8_MODIFIER_VIP_KEY_HANDLING@;
 	} MachineCoreModifier;
 
 	constexpr struct

@@ -64,6 +64,8 @@ namespace StarCHIP8
 					SP = 0x0000;
 					delay_timer_ = 0;
 					sound_timer_ = 0;
+					sound_generator_.Reset();
+					sound_generator_.sustain_level(0.3f);
 					key_pressed_ = 0;
 					std::fill(RAM.begin(), RAM.end(), 0);
 					memcpy(&RAM[first_lores_font_address], LoResFonts.data(), LoResFonts.size() * 5);

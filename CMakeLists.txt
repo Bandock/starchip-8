@@ -107,6 +107,7 @@ option(ENABLE_CHIP48_SHIFT "Enables CHIP-48 behavior for bitwise shifts." OFF)
 option(ENABLE_CHIP48_LOADSTORE "Enables CHIP-48 behavior for load and store instructions." OFF)
 option(ENABLE_VIP_DISPLAY_INTERRUPT "Enables COSMAC VIP's Display Interrupt behavior." OFF)
 option(ENABLE_VIP_CLIPPING "Enables COSMAC VIP's display clipping behavior." ON)
+option(ENABLE_VIP_KEY_HANDLING "Enables COSMAC VIP style key behavior (1 key at a time)." OFF)
 
 if (ENABLE_VIP_VF_RESET)
   set(CHIP8_MODIFIER_VIP_VF_RESET true)
@@ -137,6 +138,12 @@ if (ENABLE_VIP_CLIPPING)
 else ()
   set(CHIP8_MODIFIER_VIP_CLIPPING false)
 endif ()
+
+if (ENABLE_VIP_KEY_HANDLING)
+  set(CHIP8_MODIFIER_VIP_KEY_HANDLING true)
+else ()
+  set(CHIP8_MODIFIER_VIP_KEY_HANDLING false)
+endif()
 
 set(CHIP8_DISPLAY_STANDARD "NTSC" CACHE STRING "Display Standard to use for the final executable (affects CHIP-8's refresh rate as well as all the timers).")
 set_property(CACHE CHIP8_DISPLAY_STANDARD PROPERTY STRINGS
