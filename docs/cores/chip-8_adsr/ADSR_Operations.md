@@ -23,10 +23,10 @@ Note:  Order mostly doesn't matter though you must always set the Sound Timer to
 5.  Moves to the Off State once the Sound Timer is at 0.
 
 ## Formulas
-Attack Rate:  ((1.0f / float(Set Attack Timer) / float(Samples Per Tick)) * (1.0f - Current Volume))
+Attack Rate:  `((1.0f / float(Set Attack Timer) / float(Samples Per Tick)) * (1.0f - Current Volume))`
 
-Decay Rate:  ((1.0f / float(Set Decay Timer) / float(Samples Per Tick)) * (1.0f - (float(Sustain Level) / 255.0f)))
+Decay Rate:  `((1.0f / float(Set Decay Timer) / float(Samples Per Tick)) * (1.0f - (float(Sustain Level) / 255.0f)))`
 
-Release Rate:  ((1.0f / float(Set Sound Timer) / float(Samples Per Tick)) * (float(Sustain Level) / 255.0f))
+Release Rate:  `((1.0f / float(Set Sound Timer) / float(Samples Per Tick)) * (float(Sustain Level) / 255.0f))`
 
-Samples Per Tick:  Target Audio Sample Rate / Frames Per Second
+Samples Per Tick:  `Target Audio Sample Rate / Frames Per Second`
